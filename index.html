@@ -199,8 +199,8 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
 <div id="v-home" class="view">
 <header class="top"><div class="wrap">
     <div class="greet" id="greet"></div>
-  <div class="lbl">יתרה בעו״ש עכשיו</div>
-  <div class="bal num" id="bal">—</div>
+  <div class="lbl" id="balLbl">יתרה בעו״ש עכשיו</div>
+  <div class="bal num" id="bal"></div>
   <div class="wallets" id="wallets"></div>
   <div class="spend" id="spend" hidden>
     <span style="color:var(--mut);font-size:14px">נשאר לבזבז עד סוף החודש (עו״ש + מזומן)</span>
@@ -423,7 +423,8 @@ function render(){
   normalize();applyTheme();
   const has=!!S;
   $("setup").hidden=has;$("homeBody").hidden=!has;$("spend").hidden=!has;$("nav").hidden=!has;
-  if(!has){$("bal").textContent="—";$("wallets").innerHTML="";$("alerts").innerHTML="";$("balSub").textContent="";return}
+  const lb=$("balLbl");lb.hidden=!has;$("bal").hidden=!has;
+  if(!has){$("bal").textContent="";$("greet").textContent="ברוכה הבאה ל־Pocket";$("wallets").innerHTML="";$("alerts").innerHTML="";$("balSub").textContent="";return}
   $("appName").innerHTML=LOGO;
   if(view==="home")renderHome();else if(view==="tx")renderMonth();else renderTrends();
   if($("addDlg").open)renderForm();
