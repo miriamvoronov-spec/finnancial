@@ -836,7 +836,9 @@ function backupDlg(){
   <label for="bkFile">טעינה מקובץ גיבוי</label><input type="file" id="bkFile" accept=".json,application/json">
   <div id="bkConfirm" hidden><p class="note" style="color:var(--out)">הטעינה תחליף את כל הנתונים שיש עכשיו במכשיר.</p><div class="drow"><button type="button" class="danger" id="bkLoad">כן, להחליף</button></div></div>`,el=>{
     let pending=null;
-    pick(el,"#bkSave").onclick=()=>{try{const blob=new Blob([JSON.stringify({app:"pocket",v:1,date:today(),S,M})],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`pocket-backup-${today()}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast("קובץ הגיבוי נשמר")}catch(e){toast("השמירה לא הצליחה")}};
+    pick(el,"#bkSave").onclick=async()=>{const json=JSON.stringify({app:"pocket",v:1,date:today(),S,M}),name=`pocket-backup-${today()}.json`,C=window.Capacitor;
+    if(C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.Filesystem&&C.Plugins.Share){try{const r=await C.Plugins.Filesystem.writeFile({path:name,data:json,directory:"CACHE",encoding:"utf8"});await C.Plugins.Share.share({title:"גיבוי Pocket",files:[r.uri]});toast("בחרי איפה לשמור את קובץ הגיבוי")}catch(e){if(!/cancel/i.test(String(e&&e.message)))toast("השמירה לא הצליחה")}return}
+    try{const blob=new Blob([json],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast("קובץ הגיבוי נשמר")}catch(e){toast("השמירה לא הצליחה")}};
     pick(el,"#bkFile").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!d.S||typeof d.M!=="object")throw 0;pending=d;pick(el,"#bkConfirm").hidden=false}catch(err){toast("זה לא קובץ גיבוי של Pocket")}};r.readAsText(f)};
     pick(el,"#bkLoad").onclick=()=>{if(!pending)return;S=pending.S;M=pending.M||{};saveLocal();close();show("home");toast("הנתונים נטענו מהגיבוי")};
   },settings);
@@ -913,7 +915,7 @@ function finish(note){loaded=true;storeNote=note;show(location.hash.slice(1)||"h
 loadLocal();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 finish("הנתונים נשמרים במכשיר הזה בלבד. מומלץ לגבות מדי פעם בהגדרות ← גיבוי ושחזור.");
-if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+if("serviceWorker" in navigator&&!window.Capacitor)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 }
 </script>
 </body>
