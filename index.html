@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261128233026">
+<meta name="pocket-version" content="20261128233233">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -221,7 +221,7 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
   <div class="bal num" id="bal"></div>
   <div class="wallets" id="wallets"></div>
   <div class="spend" id="spend" hidden>
-    <span style="color:var(--mut);font-size:14px">כמה נשאר לבזבז עד סוף החודש</span>
+    <span style="color:var(--mut);font-size:14px" id="spendLbl">כמה נשאר לבזבז עד סוף החודש</span>
     <b class="num" id="free">—</b>
     <div class="daily" id="daily"></div>
     <p class="note" id="bankNow" style="color:var(--mut)"></p>
@@ -350,7 +350,7 @@ const parseAmt=v=>{const n=parseFloat(String(v).replace(/[^\d.\-]/g,""));return 
 const clone=o=>JSON.parse(JSON.stringify(o));
 
 let S=null,M={},store=null,col=null,loaded=false,view="home";
-let type="out",selMeth="bank",selCat=null,selSub=null,viewM=mkOf(today()),subCat=null,trendN=6;
+let type="out",selMeth="bank",selCat=null,selSub=null,viewM=null,subCat=null,trendN=6;
 const LS="kesef-v1";
 
 /* ---------- storage ---------- */
@@ -408,7 +408,12 @@ function balances(){
   }
   return w;
 }
-function monthItems(mk){return (month(mk).tx||[]).map(t=>({...t})).concat(fixedOcc(mk,mk)).sort((a,b)=>b.date.localeCompare(a.date))}
+function calItems(mk){return (month(mk).tx||[]).map(t=>({...t})).concat(fixedOcc(mk,mk))}
+const cyc=()=>Math.min(28,Math.max(1,(S&&S.cycleDay)||15));
+function periodOf(date){const[y,m,d]=date.split("-").map(Number),k=`${y}-${pad(m)}`;return d>=cyc()?k:addM(k,-1)}
+function periodRange(pk){const c=cyc(),start=`${pk}-${pad(c)}`,n=addM(pk,1);let end;if(c===1){const[y,m]=pk.split("-").map(Number);end=`${pk}-${pad(dim(y,m))}`}else end=`${n}-${pad(c-1)}`;return[start,end]}
+function pName(pk){const[s,e]=periodRange(pk);if(cyc()===1)return mName(pk);const f=x=>{const[,m,d]=x.split("-").map(Number);return`${d} ב${MONTHS[m-1]}`};return`${f(s)} – ${f(e)}`}
+function monthItems(pk){const[s,e]=periodRange(pk);return calItems(pk).concat(calItems(addM(pk,1))).filter(x=>x.date>=s&&x.date<=e).sort((a,b)=>b.date.localeCompare(a.date))}
 const sumT=(it,ty)=>it.filter(x=>x.type===ty).reduce((a,x)=>a+x.amount,0);
 function spent(mk,cat,sub){return monthItems(mk).filter(x=>x.type==="out"&&x.cat===cat&&(!sub||x.sub===sub)).reduce((a,x)=>a+x.amount,0)}
 const lvl=r=>r>1?"over":r>=.9?"w2":r>=.8?"w1":"ok";
@@ -451,7 +456,7 @@ function render(){
   if($("addDlg").open)renderForm();
 }
 function renderHome(){
-  const t=today(),cur=mkOf(t),w=balances();
+  const t=today(),cur=periodOf(t),w=balances();
   $("bal").textContent=money(w.bank);$("bal").classList.toggle("neg",w.bank<0);
   $("bankNow").textContent="כולל הכל: עו״ש, מזומן, אפליקציות תשלום וגיפט קארדים.";
   const items=monthItems(cur);
@@ -468,15 +473,16 @@ function renderHome(){
   const inSoon=items.filter(x=>x.date>t&&x.type==="in").reduce((a,x)=>a+x.amount,0);
   const have=Object.values(w).reduce((a,v)=>a+v,0),free=have+inSoon-restFix-restOther-savedT;
   $("free").textContent=money(free);$("free").style.color=free<0?"var(--out)":"";
-  const[yy,mm,dd]=t.split("-").map(Number),daysLeft=dim(yy,mm)-dd+1;
-  $("daily").textContent=free>0?`${money(free/daysLeft)} ליום · ${daysLeft===1?"יום אחרון בחודש":daysLeft+" ימים עד סוף החודש"}`:"אין כרגע כסף פנוי לבזבוז";
+  const pEnd=periodRange(cur)[1],daysLeft=Math.round((new Date(pEnd+"T12:00")-new Date(t+"T12:00"))/864e5)+1;
+  $("spendLbl").textContent=`כמה נשאר לבזבז עד ${pName(cur).split(" – ")[1]||"סוף החודש"}`;
+  $("daily").textContent=free>0?`${money(free/daysLeft)} ליום · ${daysLeft===1?"יום אחרון בתקופה":daysLeft+" ימים עד ה־"+cyc()+" לחודש"}`:"אין כרגע כסף פנוי לבזבוז";
   const tot=Math.max(have,restFix+restOther+savedT,1),pct=v=>Math.max(0,Math.min(100,v/tot*100));
   $("meter").innerHTML=`<i style="width:${pct(Math.max(free,0))}%;background:var(--in)"></i><i style="width:${pct(restFix)}%;background:var(--fix)"></i><i style="width:${pct(savedT)}%;background:#0f8bff"></i><i style="width:${pct(restOther)}%;background:var(--out)"></i>`;
   $("legend").innerHTML=`<span><i class="dot" style="background:var(--in)"></i>פנוי</span><span><i class="dot" style="background:var(--fix)"></i>קבועים שעוד ירדו <span class="num">${money(restFix)}</span></span>`+(savedT?`<span><i class="dot" style="background:#0f8bff"></i>בחיסכון <span class="num">${money(savedT)}</span></span>`:"")+(inSoon?`<span><i class="dot" style="background:var(--in)"></i>הכנסות צפויות החודש <span class="num">+${money(inSoon)}</span></span>`:"")+(restOther?`<span><i class="dot" style="background:var(--out)"></i>מתוכנן <span class="num">${money(restOther)}</span></span>`:"");
   const al=budgetChecks(cur).filter(x=>x.r>=.8).sort((a,b)=>b.r-a.r);
   $("alerts").innerHTML=al.map(x=>`<div class="alert ${lvl(x.r)}">${esc(alertText(x))}</div>`).join("");
   const inc=sumT(items,"in"),exp=sumT(items,"out");
-  $("miniH").textContent=mName(cur);
+  $("miniH").textContent=pName(cur);
   $("mini").innerHTML=`<div><small>הכנסות</small><strong class="num cin">${money(inc)}</strong></div><div><small>הוצאות</small><strong class="num cout">${money(exp)}</strong></div><div><small>מאזן</small><strong class="num ${inc-exp<0?"cout":"cin"}">${money(inc-exp)}</strong></div>`;
   const GC=["linear-gradient(135deg,#ff6f91,#ff9671)","linear-gradient(135deg,#845ec2,#d65db1)","linear-gradient(135deg,#00a6a6,#4fc3a1)","linear-gradient(135deg,#f9a03f,#f66b0e)","linear-gradient(135deg,#2c73d2,#0089ba)"];
   const gifts=liveMethods("gift");
@@ -487,7 +493,7 @@ function renderHome(){
   fixedOcc(S.fixed.reduce((a,f)=>f.from&&mkOf(f.from)<a?mkOf(f.from):a,mkOf(S.openingDate)),cur).filter(x=>x.date<=t).forEach(x=>rec.push(x));
   rec.sort((a,b)=>b.date.localeCompare(a.date));
   $("recent").innerHTML=rec.length?rec.slice(0,5).map(x=>`<div class="row"><span>${x.type==="atm"?ATM:esc(x.cat)+(x.sub?" · "+esc(x.sub):"")}${x.inst?` <span class="badge inst">${x.inst.k}/${x.inst.n}</span>`:""}<br><small>${esc(dName(x.date))}${x.type!=="atm"&&methodOf(x).id!=="bank"?" · "+esc(methodOf(x).name):""}</small></span><span class="num ${x.type==="in"?"cin":x.type==="out"?"cout":""}">${x.type==="in"?"+":x.type==="out"?"−":"⇄ "}${money(x.amount)}</span></div>`).join(""):`<p class="note">עוד אין תנועות.</p>`;
-  $("tTx").textContent=`${items.length} תנועות ב${mName(cur).split(" ")[0]}`;
+  $("tTx").textContent=`${items.length} תנועות מה־${cyc()} לחודש`;
   const nb=Object.keys(S.budgets).length+Object.keys(S.subBudgets).length+(S.totalBudget>0?1:0);
   $("tBud").textContent=nb?(al.length?(al.length===1?"התראה פעילה אחת":`${al.length} התראות פעילות`):`${nb} תקציבים, הכל בסדר`):"הגדרת תקציב לכל הוצאה";
   $("goalCard").hidden=!S.goals.length;
@@ -515,8 +521,9 @@ function renderSearch(){
 }
 function renderMonth(){
   renderSearch();
+  if(!viewM)viewM=periodOf(today());
   const mk=viewM,items=monthItems(mk),t=today();
-  $("monthH").textContent=mName(mk);
+  $("monthH").textContent=pName(mk);
   const inc=sumT(items,"in"),exp=sumT(items,"out");
   $("tot").innerHTML=`<div><small>הכנסות</small><strong class="num cin">${money(inc)}</strong></div><div><small>הוצאות</small><strong class="num cout">${money(exp)}</strong></div><div><small>מאזן</small><strong class="num ${inc-exp<0?"cout":"cin"}">${money(inc-exp)}</strong></div>`;
   const by={};items.filter(x=>x.type==="out").forEach(x=>by[x.cat]=(by[x.cat]||0)+x.amount);
@@ -530,7 +537,7 @@ function renderMonth(){
     const s={};items.filter(x=>x.type==="out"&&x.cat===c&&x.sub).forEach(x=>s[x.sub]=(s[x.sub]||0)+x.amount);
     for(const k in S.subBudgets){const[kc,ks]=k.split("|");if(kc===c&&S.subBudgets[k]>0&&!(ks in s))s[ks]=0}
     return barRow(c,v,S.budgets[c])+Object.entries(s).sort((a,b)=>b[1]-a[1]).map(([k,sv])=>barRow(k,sv,S.subBudgets[c+"|"+k],true)).join("")}).join("");
-  if(!items.length){$("list").innerHTML=`<p class="empty">אין תנועות ב${esc(mName(mk))}. לחצי על "+ הוספה" למטה.</p>`;return}
+  if(!items.length){$("list").innerHTML=`<p class="empty">אין תנועות בתקופה ${esc(pName(mk))}. לחצי על "+ הוספה" למטה.</p>`;return}
   let last="",h="";
   for(const x of items){
     if(x.date!==last){h+=`<div class="day">${esc(dName(x.date))}</div>`;last=x.date}
@@ -540,7 +547,7 @@ function renderMonth(){
   $("list").innerHTML=h;
 }
 function renderTrends(){
-  const cur=mkOf(today()),ms=[];for(let i=trendN-1;i>=0;i--)ms.push(addM(cur,-i));
+  const cur=periodOf(today()),ms=[];for(let i=trendN-1;i>=0;i--)ms.push(addM(cur,-i));
   const data=ms.map(mk=>{const it=monthItems(mk);return{mk,inc:sumT(it,"in"),exp:sumT(it,"out"),it}});
   const max=Math.max(1,...data.flatMap(d=>[d.inc,d.exp]));
   const TI=data.reduce((a,d)=>a+d.inc,0),TE=data.reduce((a,d)=>a+d.exp,0);
@@ -551,11 +558,11 @@ function renderTrends(){
   $("trendsBody").innerHTML=`
   <div class="seg n" role="group" aria-label="תקופה"><button type="button" data-n="6" aria-pressed="${trendN===6}">חצי שנה</button><button type="button" data-n="12" aria-pressed="${trendN===12}">שנה</button></div>
   <div class="legend" style="margin-top:14px"><span><i class="dot" style="background:var(--in)"></i>הכנסות</span><span><i class="dot" style="background:var(--out)"></i>הוצאות</span></div>
-  <div class="chart" role="img" aria-label="הכנסות מול הוצאות לפי חודש">${data.map(d=>`<div class="grp" title="${esc(mName(d.mk))}: הכנסות ${money(d.inc)}, הוצאות ${money(d.exp)}"><div class="cols"><i class="ci" style="height:${d.inc/max*100}%"></i><i class="co" style="height:${d.exp/max*100}%"></i></div><span>${mShort(d.mk)}</span></div>`).join("")}</div>
+  <div class="chart" role="img" aria-label="הכנסות מול הוצאות לפי חודש">${data.map(d=>`<div class="grp" title="${esc(pName(d.mk))}: הכנסות ${money(d.inc)}, הוצאות ${money(d.exp)}"><div class="cols"><i class="ci" style="height:${d.inc/max*100}%"></i><i class="co" style="height:${d.exp/max*100}%"></i></div><span>${mShort(d.mk)}</span></div>`).join("")}</div>
   <div class="tot" style="margin-top:14px"><div><small>סה״כ הכנסות</small><strong class="num cin">${money(TI)}</strong></div><div><small>סה״כ הוצאות</small><strong class="num cout">${money(TE)}</strong></div><div><small>נחסך</small><strong class="num ${TI-TE<0?"cout":"cin"}">${money(TI-TE)}</strong></div></div>
   <h3 style="margin-top:8px">חודש מול חודש</h3>
   <table><thead><tr><th>חודש</th><th class="r">הכנסות</th><th class="r">הוצאות</th><th class="r">מאזן</th></tr></thead><tbody>
-  ${data.slice().reverse().map(d=>`<tr><td>${esc(mName(d.mk))}</td><td class="r num cin">${money(d.inc)}</td><td class="r num cout">${money(d.exp)}</td><td class="r num ${d.inc-d.exp<0?"cout":"cin"}">${money(d.inc-d.exp)}</td></tr>`).join("")}</tbody></table>
+  ${data.slice().reverse().map(d=>`<tr><td>${esc(pName(d.mk))}</td><td class="r num cin">${money(d.inc)}</td><td class="r num cout">${money(d.exp)}</td><td class="r num ${d.inc-d.exp<0?"cout":"cin"}">${money(d.inc-d.exp)}</td></tr>`).join("")}</tbody></table>
   ${crow.length?`<h3 style="margin-top:20px">הוצאות לפי קטגוריה</h3>
   <table><thead><tr><th>קטגוריה</th><th class="r">החודש</th><th class="r">חודש שעבר</th><th class="r">ממוצע</th></tr></thead><tbody>
   ${crow.map(r=>`<tr><td>${esc(r.c)}${past.length&&Math.abs(r.diff)>=1?`<br><small class="${r.diff>0?"cout":"cin"}">${r.diff>0?"▲ ":"▼ "}<span class="num">${money(Math.abs(r.diff))}</span> ${r.diff>0?"מעל":"מתחת"} לממוצע</small>`:""}</td><td class="r num">${money(r.a)}</td><td class="r num">${money(r.b)}</td><td class="r num">${money(r.avg)}</td></tr>`).join("")}</tbody></table>
@@ -584,7 +591,7 @@ function renderForm(){
     const subs=S.subs[selCat]||[];if(selSub&&!subs.includes(selSub))selSub=null;
     $("subLbl").textContent=`איזה סוג ${selCat}? (לא חובה)`;
     $("fSubs").innerHTML=subs.map(n=>`<button type="button" class="chip" aria-pressed="${n===selSub}" data-sub="${esc(n)}">${esc(n)}</button>`).join("")+`<button type="button" class="chip add" id="subPlus">+ סוג</button>`;
-    const mk=mkOf($("fDate").value||today()),notes=[];
+    const mk=periodOf($("fDate").value||today()),notes=[];
     if(type==="out"){
       const b=S.budgets[selCat];if(b){const s=spent(mk,selCat);notes.push(`${selCat}: ${money(s)} מתוך ${money(b)} · נשארו ${money(b-s)}`)}
       const sb=selSub&&S.subBudgets[selCat+"|"+selSub];if(sb){const s=spent(mk,selCat,selSub);notes.push(`${selSub}: ${money(s)} מתוך ${money(sb)} · נשארו ${money(sb-s)}`)}
@@ -693,6 +700,7 @@ function settings(){
   <button type="button" data-go="goals">יעדי חיסכון<small>${S.goals.length} יעדים</small></button>
   <button type="button" data-go="debts">חובות<small>${S.debts.filter(d=>!d.done).length} פתוחים</small></button>
   <button type="button" data-go="lock">נעילה ופרטיות<small>${LOCK?({pin:"קוד",password:"סיסמה",pattern:"דפוס"})[LOCK.type]+(LOCK.bio?" + אצבע":""):"כבויה"}</small></button>
+  <button type="button" data-go="cycle">יום תחילת החודש<small>מה־${cyc()} עד ה־${cyc()===1?"סוף החודש":(cyc()-1)+" בחודש הבא"}</small></button>
   <button type="button" data-go="mail">מייל ותזכורות<small>${S.email?esc(S.email):"שליחה לעצמי ותזכורות ביומן"}</small></button>
   <button type="button" data-go="backup">גיבוי ושחזור<small>שמירת קובץ גיבוי או טעינה ממנו</small></button>
   <button type="button" data-go="name">השם שלי<small>${esc(S.userName||"—")}</small></button>
@@ -747,7 +755,7 @@ function manageCats(){
   },settings);
 }
 function budgets(){
-  const cur=mkOf(today());
+  const cur=periodOf(today());
   const info=(s,b)=>{const r=b?s/b:0;return`<span class="note" style="margin:0">החודש: <span class="num">${money(s)}</span>${b?` · ${Math.round(r*100)}%`:""}</span>${b?`<span class="bar" style="margin-top:4px"><i class="${lvl(r)}" style="width:${Math.min(100,r*100)}%"></i></span>`:""}`};
   const totS=sumT(monthItems(cur),"out");
   dialog("תקציבים והתראות",`<p class="note">כמה את רוצה להוציא בחודש על כל דבר? התראה תופיע ב־80%, שוב ב־90%, ובאדום כשעוברים את התקציב. אפשר להשאיר ריק.</p>
@@ -873,14 +881,14 @@ function themeDlg(){
     el.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{S.theme=b.dataset.th;saveS();render();themeDlg()});
   },settings);
 }
-const GO={mail:mailDlg,lock:lockDlg,backup:backupDlg,goals,debts,theme:themeDlg,methods,cats:manageCats,budgets,fixed:listFixed,bal:setBal,name:rename,settings,tx:()=>show("tx"),trends:()=>show("trends")};
+const GO={cycle:cycleDlg,mail:mailDlg,lock:lockDlg,backup:backupDlg,goals,debts,theme:themeDlg,methods,cats:manageCats,budgets,fixed:listFixed,bal:setBal,name:rename,settings,tx:()=>show("tx"),trends:()=>show("trends")};
 let storeNote="";
 
 /* ---------- events ---------- */
 document.querySelectorAll("#txForm .seg button").forEach(b=>b.onclick=()=>{type=b.dataset.type;renderForm()});
 document.querySelectorAll(".tile[data-add]").forEach(b=>b.onclick=()=>openAdd(b.dataset.add));
 document.querySelectorAll(".tile[data-go]").forEach(b=>b.onclick=()=>{inSet=false;GO[b.dataset.go]()});
-document.querySelectorAll(".nav [data-view]").forEach(b=>b.onclick=()=>{if(b.dataset.view==="tx")viewM=mkOf(today());show(b.dataset.view)});
+document.querySelectorAll(".nav [data-view]").forEach(b=>b.onclick=()=>{if(b.dataset.view==="tx")viewM=periodOf(today());show(b.dataset.view)});
 $("fMeth").onclick=e=>{const b=e.target.closest("[data-meth]");if(!b)return;selMeth=b.dataset.meth;const m=meth(selMeth);
   if(m&&m.kind==="standing"&&type==="out"&&!$("fFixed").checked){$("fFixed").checked=true;$("fInst").checked=false;$("fixBox").hidden=false;if(!$("fDay").value)$("fDay").value=+$("fDate").value.slice(8)||1}
   renderForm()};
@@ -914,16 +922,16 @@ $("txForm").onsubmit=e=>{
   }else{
     const rank={ok:0,w1:1,w2:2,over:3};
     const rel=x=>x.total||x.cat===selCat&&(!x.sub||x.sub===selSub);
-    const before=type==="out"?budgetChecks(mk).filter(rel).map(x=>({k:x.name,l:lvl(x.r)})):[];
+    const pk=periodOf(d);const before=type==="out"?budgetChecks(pk).filter(rel).map(x=>({k:x.name,l:lvl(x.r)})):[];
     month(mk).tx.push({id:uid8(),type,method:selMeth,amount:a,cat:selCat,sub:selSub||"",date:d,note});saveM(mk);
     msg=`${type==="in"?"נוספה הכנסה":"נוספה הוצאה"} של ${money(a)}`;
     if(type==="out"){
-      const hit=budgetChecks(mk).filter(x=>rel(x)&&x.r>=.8).sort((a,b)=>b.r-a.r);
+      const hit=budgetChecks(pk).filter(x=>rel(x)&&x.r>=.8).sort((a,b)=>b.r-a.r);
       const crossed=hit.find(x=>{const p=before.find(b=>b.k===x.name);return!p||rank[lvl(x.r)]>rank[p.l]})||hit[0];
       if(crossed){msg=alertText(crossed);cls=lvl(crossed.r)}
     }
   }
-  $("addDlg").close();viewM=mk;render();toast(msg,null,cls);
+  $("addDlg").close();viewM=periodOf(d);render();toast(msg,null,cls);
 };
 $("q").oninput=renderSearch;
 $("goalList").onclick=e=>{const b=e.target.closest("[data-goal]");if(b)goalDetail(b.dataset.goal)};
@@ -943,9 +951,9 @@ function openMail(subject,body){
   const a=document.createElement("a");a.href=`mailto:${encodeURIComponent(S.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;document.body.appendChild(a);a.click();a.remove();return true;
 }
 function monthText(){
-  const mk=mkOf(today()),it=monthItems(mk),w=balances(),inc=sumT(it,"in"),exp=sumT(it,"out");
+  const mk=periodOf(today()),it=monthItems(mk),w=balances(),inc=sumT(it,"in"),exp=sumT(it,"out");
   const by={};it.filter(x=>x.type==="out").forEach(x=>by[x.cat]=(by[x.cat]||0)+x.amount);
-  const lines=[`Pocket – סיכום ${mName(mk)}`,"",`יתרה בעו״ש: ${money(w.bank)}`,`מזומן: ${money(w.cash)}`,`הכנסות החודש: ${money(inc)}`,`הוצאות החודש: ${money(exp)}`,`מאזן: ${money(inc-exp)}`];
+  const lines=[`Pocket – סיכום ${pName(mk)}`,"",`יתרה בעו״ש: ${money(w.bank)}`,`מזומן: ${money(w.cash)}`,`הכנסות החודש: ${money(inc)}`,`הוצאות החודש: ${money(exp)}`,`מאזן: ${money(inc-exp)}`];
   const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]);
   if(rows.length){lines.push("","לאן הלך הכסף:");rows.forEach(([c,v])=>lines.push(`• ${c}: ${money(v)}${S.budgets[c]?` (תקציב ${money(S.budgets[c])})`:""}`))}
   const al=budgetChecks(mk).filter(x=>x.r>=.8);if(al.length){lines.push("","התראות תקציב:");al.forEach(x=>lines.push("• "+alertText(x)))}
@@ -968,6 +976,13 @@ function downloadIcs(name,events){
   L.push("END:VCALENDAR");
   const blob=new Blob([L.join("\r\n")],{type:"text/calendar"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
 }
+function cycleDlg(){
+  dialog("יום תחילת החודש",`<p class="note">כל החישובים, התקציבים, "נשאר לבזבז" והמגמות רצים מהיום הזה ועד יום לפניו בחודש הבא, למשל לפי יום החיוב של האשראי.</p>
+  <label for="cyD">החודש מתחיל ב־</label><select id="cyD">${[...Array(28)].map((_,i)=>`<option value="${i+1}" ${i+1===cyc()?"selected":""}>${i+1} לחודש${i===0?" (חודש רגיל)":""}</option>`).join("")}</select>
+  <div class="drow"><button type="button" class="pri" id="cyS" style="margin:0">שמירה</button></div>`,el=>{
+    pick(el,"#cyS").onclick=()=>{S.cycleDay=+pick(el,"#cyD").value;viewM=null;saveS();render();toast(`החודש מתחיל עכשיו ב־${S.cycleDay} לחודש`);settings()};
+  },settings);
+}
 function mailDlg(){
   dialog("מייל ותזכורות",`
   <label for="mE">המייל שלך</label><div class="inrow" style="margin:0"><input id="mE" type="email" dir="ltr" inputmode="email" autocomplete="email" placeholder="name@gmail.com" value="${esc(S.email||"")}"><button type="button" id="mSv">שמירה</button></div>
@@ -984,7 +999,7 @@ function mailDlg(){
     pick(el,"#mSv").onclick=()=>{if(saveE())toast(S.email?"המייל נשמר":"המייל נמחק")};
     el.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{if(!saveE())return;const k=b.dataset.m;
       if(k==="note"){pick(el,"#noteBox").hidden=false;pick(el,"#mN").focus();return}
-      const t={month:[`Pocket – סיכום ${mName(mkOf(today()))}`,monthText()],fixed:["Pocket – הקבועים שלי",fixedText()],debts:["Pocket – חובות פתוחים",debtsText()]}[k];openMail(t[0],t[1])});
+      const t={month:[`Pocket – סיכום ${pName(periodOf(today()))}`,monthText()],fixed:["Pocket – הקבועים שלי",fixedText()],debts:["Pocket – חובות פתוחים",debtsText()]}[k];openMail(t[0],t[1])});
     pick(el,"#mNs").onclick=()=>{if(!saveE())return;const v=pick(el,"#mN").value.trim();if(!v)return toast("כתבי משהו קודם");openMail("Pocket – תזכורת לעצמי",v)};
     el.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{
       if(b.dataset.r==="fixed"){const act=S.fixed.filter(f=>!f.until&&f.type==="out");if(!act.length)return toast("אין הורדות קבועות פעילות");
