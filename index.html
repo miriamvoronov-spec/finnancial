@@ -325,8 +325,8 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
 const DEF_IN=["משכורת","כסף מאמא","כסף מאבא","סיוע כלכלי מאור שלום","העברה בבנק","העברה בביט","מתנה","אחר"];
 const DEF_OUT=["שכר דירה","חשמל","מים","ארנונה","ביטוח רכב","דלק ותחבורה","סופר","בילויים","קניות וביגוד","טלפון ואינטרנט","בריאות","אחר"];
 const DEF_SUBS={"בילויים":["מסעדה","בית קפה","סרט","הופעה","בר","משלוח אוכל"],"סופר":["סופר","שוק","מכולת","פארם"],"קניות וביגוד":["בגדים","נעליים","לבית","מתנות"],"דלק ותחבורה":["דלק","חניה","תחבורה ציבורית","מונית"],"בריאות":["תרופות","רופא","טיפולים"]};
-const DEF_METHODS=[{id:"bank",kind:"bank",name:"עו״ש"},{id:"cash",kind:"cash",name:"מזומן"},{id:"cc1",kind:"credit",name:"כרטיס אשראי"},{id:"bit",kind:"app",name:"ביט"},{id:"paybox",kind:"app",name:"פייבוקס"}];
-const KINDS=[["bank","עו״ש והעברות"],["credit","כרטיסי אשראי"],["cash","מזומן"],["app","אפליקציות תשלום"],["gift","גיפט קארדים"]];
+const DEF_METHODS=[{id:"bank",kind:"bank",name:"עו״ש"},{id:"cash",kind:"cash",name:"מזומן"},{id:"cc1",kind:"credit",name:"כרטיס אשראי"},{id:"check",kind:"check",name:"צ׳ק"},{id:"bit",kind:"app",name:"ביט"},{id:"paybox",kind:"app",name:"פייבוקס"}];
+const KINDS=[["bank","עו״ש והעברות"],["credit","כרטיסי אשראי"],["check","צ׳קים"],["cash","מזומן"],["app","אפליקציות תשלום"],["gift","גיפט קארדים"]];
 const ATM="משיכה מכספומט";
 const LOGO=`<svg class="wmk" viewBox="0 0 472 140" role="img" aria-label="Pocket"><defs><linearGradient id="wmg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="472" y2="0"><stop offset="0" stop-color="#0f8bff"/><stop offset=".55" stop-color="#5b3dff"/><stop offset="1" stop-color="#c84bff"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ffab25"/></linearGradient></defs><path d="M17 44V130M17 71a29 29 0 1 0 58 0a29 29 0 1 0 -58 0" fill="none" stroke="url(#wmg)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><g><circle cx="129" cy="70" r="38" fill="url(#gold)"/><circle cx="129" cy="70" r="26.599999999999998" fill="none" stroke="#f08c00" stroke-width="4.56" opacity=".6"/><path d="M113.04 54.04a23.56 23.56 0 0 1 19-6.84" fill="none" stroke="url(#wmg)" stroke-width="5.32" stroke-linecap="round" opacity=".8"/></g><path d="M230 51A29 29 0 1 0 230 91" fill="none" stroke="url(#wmg)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="M258 10V100M299 44L262 75M276 64L301 100" fill="none" stroke="url(#wmg)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="M396 48A30 30 0 1 0 396 94" fill="none" stroke="url(#wmg)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="M330 61H374M330 81H370" fill="none" stroke="url(#wmg)" stroke-width="10.54" stroke-linecap="round"/><path d="M433 18V82Q433 100 455 98M417 46H455" fill="none" stroke="url(#wmg)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const $=id=>document.getElementById(id);
@@ -366,7 +366,7 @@ const month=mk=>(M[mk]=M[mk]||{tx:[],ov:{}});
 function normalize(){
   if(!S)return;
   S.cashOpening=S.cashOpening||0;S.budgets=S.budgets||{};S.subBudgets=S.subBudgets||{};S.fixed=S.fixed||[];
-  if(!S.subs)S.subs=clone(DEF_SUBS);if(!S.methods)S.methods=clone(DEF_METHODS);S.appName="Pocket";if(S.userName==null)S.userName="";S.goals=S.goals||[];S.debts=S.debts||[];S.theme=S.theme||"auto";S.totalBudget=S.totalBudget||0;
+  if(!S.subs)S.subs=clone(DEF_SUBS);if(!S.methods)S.methods=clone(DEF_METHODS);if(!S.methods.some(m=>m.kind==="check"))S.methods.push({id:"check",kind:"check",name:"צ׳ק"});S.appName="Pocket";if(S.userName==null)S.userName="";S.goals=S.goals||[];S.debts=S.debts||[];S.theme=S.theme||"auto";S.totalBudget=S.totalBudget||0;
 }
 
 /* ---------- payment methods & wallets ---------- */
@@ -702,9 +702,9 @@ function methods(){
   const block=([k,title])=>{
     const ms=liveMethods(k),multi=!["bank","cash"].includes(k);
     return`<div class="kind"><h3>${esc(title)}</h3>${ms.map(m=>`<div class="mrow"><input data-mn="${esc(m.id)}" value="${esc(m.name)}" aria-label="שם">${multi?`<button type="button" class="danger x" data-mdel="${esc(m.id)}" aria-label="הסרת ${esc(m.name)}">✕</button>`:"<span></span>"}</div>${k==="gift"?`<p class="note">יתרה: <span class="num">${money(w[m.id]||0)}</span></p>`:""}`).join("")}
-    ${multi?`<div class="inrow"><input id="mAdd_${k}" placeholder="${k==="credit"?"למשל: ויזה כאל, מקס, ישראכרט":k==="app"?"למשל: פייפאל, Apple Pay":"למשל: BuyMe, תו הזהב"}">${k==="gift"?`<input id="mBal" inputmode="decimal" placeholder="יתרה ₪" style="width:7em;flex:none">`:""}<button type="button" data-madd="${k}">הוספה</button></div>`:""}</div>`;
+    ${multi?`<div class="inrow"><input id="mAdd_${k}" placeholder="${k==="check"?"למשל: צ׳קים מבנק לאומי":k==="credit"?"למשל: ויזה כאל, מקס, ישראכרט":k==="app"?"למשל: פייפאל, Apple Pay":"למשל: BuyMe, תו הזהב"}">${k==="gift"?`<input id="mBal" inputmode="decimal" placeholder="יתרה ₪" style="width:7em;flex:none">`:""}<button type="button" data-madd="${k}">הוספה</button></div>`:""}</div>`;
   };
-  dialog("אמצעי תשלום",`<p class="note">אשראי ואפליקציות יורדים מהעו״ש. למזומן ולכל גיפט קארד יש יתרה משלהם.</p>${KINDS.map(block).join("")}
+  dialog("אמצעי תשלום",`<p class="note">אשראי, צ׳קים ואפליקציות יורדים מהעו״ש. צ׳ק דחוי? רושמים אותו בתאריך הפירעון, והוא יופיע כ״צפוי״ עד אז. למזומן ולכל גיפט קארד יש יתרה משלהם.</p>${KINDS.map(block).join("")}
   <div class="drow"><button type="button" class="pri" id="mSave" style="margin:0">שמירת שמות</button></div>`,el=>{
     el.querySelectorAll("[data-mdel]").forEach(b=>b.onclick=()=>{const m=meth(b.dataset.mdel);m.hidden=true;saveS();render();methods();toast(`${m.name} הוסר`,()=>{delete m.hidden;saveS();render();methods()})});
     el.querySelectorAll("[data-madd]").forEach(b=>b.onclick=()=>{const k=b.dataset.madd,v=pick(el,"#mAdd_"+k).value.trim();if(!v)return;const m={id:k+"_"+uid8(),kind:k,name:v};
