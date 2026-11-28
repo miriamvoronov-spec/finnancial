@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261128231745">
+<meta name="pocket-version" content="20261128232122">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -384,7 +384,7 @@ function fixedOcc(fromMk,toMk){
     for(let mk=fromMk;mk<=toMk;mk=addM(mk,1)){
       const[y,m]=mk.split("-").map(Number);
       const date=`${mk}-${pad(Math.min(f.day,dim(y,m)))}`;
-      if(date<f.from||date<=S.openingDate||(f.until&&date>f.until))continue;
+      if(mk<mkOf(f.from)||(f.until&&date>f.until))continue;
       const ov=(M[mk]&&M[mk].ov&&M[mk].ov[f.id])||{};
       if(ov.skip)continue;
       out.push({id:"f:"+f.id+":"+mk,fixedId:f.id,mk,type:f.type,method:f.method||(f.acct==="cash"?"cash":"bank"),amount:ov.amount??f.amount,cat:f.cat,sub:f.sub||"",date,note:f.name||"",fixed:true});
@@ -396,7 +396,8 @@ const sign=t=>t.type==="in"?t.amount:-t.amount;
 function allUntil(day){
   const list=[];
   for(const mk in M)for(const t of M[mk].tx||[])if(t.date<=day)list.push(t);
-  return list.concat(fixedOcc(mkOf(S.openingDate),mkOf(day)).filter(t=>t.date<=day));
+  const first=S.fixed.reduce((a,f)=>f.from&&mkOf(f.from)<a?mkOf(f.from):a,mkOf(S.openingDate));
+  return list.concat(fixedOcc(first,mkOf(day)).filter(t=>t.date<=day));
 }
 function balances(){
   const w={bank:S.opening,cash:S.cashOpening};
@@ -484,7 +485,7 @@ function renderHome(){
   const fr=items.filter(x=>x.fixed&&x.type==="out"&&x.date>t);
   $("fixRest").innerHTML=fr.length?fr.slice().reverse().map(x=>`<div class="row"><span>${esc(x.cat)}<br><small>${esc(dName(x.date))}</small></span><span class="num cout">−${money(x.amount)}</span></div>`).join(""):`<p class="note">כל הקבועים של החודש כבר ירדו.</p>`;
   const rec=[];for(const k in M)for(const x of M[k].tx||[])if(x.date<=t)rec.push(x);
-  fixedOcc(mkOf(S.openingDate),cur).filter(x=>x.date<=t).forEach(x=>rec.push(x));
+  fixedOcc(S.fixed.reduce((a,f)=>f.from&&mkOf(f.from)<a?mkOf(f.from):a,mkOf(S.openingDate)),cur).filter(x=>x.date<=t).forEach(x=>rec.push(x));
   rec.sort((a,b)=>b.date.localeCompare(a.date));
   $("recent").innerHTML=rec.length?rec.slice(0,5).map(x=>`<div class="row"><span>${x.type==="atm"?ATM:esc(x.cat)+(x.sub?" · "+esc(x.sub):"")}${x.inst?` <span class="badge inst">${x.inst.k}/${x.inst.n}</span>`:""}<br><small>${esc(dName(x.date))}${x.type!=="atm"&&methodOf(x).id!=="bank"?" · "+esc(methodOf(x).name):""}</small></span><span class="num ${x.type==="in"?"cin":x.type==="out"?"cout":""}">${x.type==="in"?"+":x.type==="out"?"−":"⇄ "}${money(x.amount)}</span></div>`).join(""):`<p class="note">עוד אין תנועות.</p>`;
   $("tTx").textContent=`${items.length} תנועות ב${mName(cur).split(" ")[0]}`;
