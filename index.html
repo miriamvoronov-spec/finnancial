@@ -216,13 +216,14 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
 <div id="v-home" class="view">
 <header class="top"><div class="wrap">
     <div class="greet" id="greet"></div>
-  <div class="lbl" id="balLbl">יתרה בעו״ש עכשיו</div>
+  <div class="lbl" id="balLbl">נכנס לעו״ש (יתרת פתיחה + הכנסות)</div>
   <div class="bal num" id="bal"></div>
   <div class="wallets" id="wallets"></div>
   <div class="spend" id="spend" hidden>
-    <span style="color:var(--mut);font-size:14px">נשאר לבזבז עד סוף החודש (עו״ש + מזומן)</span>
+    <span style="color:var(--mut);font-size:14px">כמה נשאר לבזבז עד סוף החודש</span>
     <b class="num" id="free">—</b>
     <div class="daily" id="daily"></div>
+    <p class="note" id="bankNow" style="color:var(--mut)"></p>
     <div class="meter" id="meter"></div>
     <div class="legend" id="legend"></div>
   </div>
@@ -448,7 +449,9 @@ function render(){
 }
 function renderHome(){
   const t=today(),cur=mkOf(t),w=balances();
-  $("bal").textContent=money(w.bank);$("bal").classList.toggle("neg",w.bank<0);
+  let bankIn=S.opening;for(const x of allUntil(t))if(x.type==="in"&&walletOf(x)==="bank")bankIn+=x.amount;
+  $("bal").textContent=money(bankIn);$("bal").classList.toggle("neg",bankIn<0);
+  $("bankNow").textContent=`בעו״ש עכשיו, אחרי ההוצאות: ${money(w.bank)} · מזומן: ${money(w.cash)}`;
   const items=monthItems(cur);
   const hr=new Date().getHours(),gr=hr>=5&&hr<12?"בוקר טוב":hr>=12&&hr<17?"צהריים טובים":hr>=17&&hr<21?"ערב טוב":"לילה טוב";
   $("greet").textContent=S.userName?`${gr}, ${S.userName}`:gr;
