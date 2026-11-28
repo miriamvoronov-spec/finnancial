@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261128230553">
+<meta name="pocket-version" content="20261128231245">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -373,7 +373,8 @@ function normalize(){
 /* ---------- payment methods & wallets ---------- */
 const meth=id=>S.methods.find(m=>m.id===id);
 const methodOf=t=>meth(t.method||(t.acct==="cash"?"cash":"bank"))||meth("bank");
-const walletOf=t=>{const m=methodOf(t);return m.kind==="cash"?"cash":m.kind==="gift"?m.id:"bank"};
+const ownWallet=m=>m.kind==="gift"||m.kind==="app";
+const walletOf=t=>{const m=methodOf(t);return m.kind==="cash"?"cash":ownWallet(m)?m.id:"bank"};
 const liveMethods=k=>S.methods.filter(m=>!m.hidden&&(!k||m.kind===k));
 
 /* ---------- calculations ---------- */
@@ -399,7 +400,7 @@ function allUntil(day){
 }
 function balances(){
   const w={bank:S.opening,cash:S.cashOpening};
-  for(const m of S.methods)if(m.kind==="gift")w[m.id]=m.opening||0;
+  for(const m of S.methods)if(ownWallet(m))w[m.id]=m.opening||0;
   for(const t of allUntil(today())){
     if(t.type==="atm"){w.bank-=t.amount;w.cash+=t.amount;continue}
     const k=walletOf(t);w[k]=(w[k]||0)+sign(t);
@@ -452,20 +453,20 @@ function renderHome(){
   const t=today(),cur=mkOf(t),w=balances();
   let bankIn=S.opening;for(const x of allUntil(t))if(x.type==="in"&&walletOf(x)==="bank")bankIn+=x.amount;
   $("bal").textContent=money(bankIn);$("bal").classList.toggle("neg",bankIn<0);
-  $("bankNow").textContent=`בעו״ש עכשיו, אחרי ההוצאות: ${money(w.bank)} · מזומן: ${money(w.cash)}`;
+  $("bankNow").textContent=`כולל הכל: עו״ש, מזומן, ביט, פייבוקס וגיפט קארדים. בעו״ש עצמו, אחרי ההוצאות: ${money(w.bank)}`;
   const items=monthItems(cur);
   const hr=new Date().getHours(),gr=hr>=5&&hr<12?"בוקר טוב":hr>=12&&hr<17?"צהריים טובים":hr>=17&&hr<21?"ערב טוב":"לילה טוב";
   $("greet").textContent=S.userName?`${gr}, ${S.userName}`:gr;
   $("today").textContent=new Date().toLocaleDateString("he-IL",{weekday:"long",day:"numeric",month:"long"});
   const cc=items.filter(x=>x.type==="out"&&x.date<=t&&methodOf(x).kind==="credit");
   const ccBy={};cc.forEach(x=>{const m=methodOf(x);ccBy[m.name]=(ccBy[m.name]||0)+x.amount});
-  $("wallets").innerHTML=`<span>מזומן: <b class="num">${money(w.cash)}</b></span>`+Object.entries(ccBy).map(([n,v])=>`<span>צבור ב${esc(n)} החודש: <b class="num">${money(v)}</b></span>`).join("");
+  $("wallets").innerHTML=`<span>מזומן: <b class="num">${money(w.cash)}</b></span>`+liveMethods().filter(ownWallet).map(m=>`<span>${esc(m.name)}: <b class="num">${money(w[m.id]||0)}</b></span>`).join("")+Object.entries(ccBy).map(([n,v])=>`<span>צבור ב${esc(n)} החודש: <b class="num">${money(v)}</b></span>`).join("");
   $("balSub").textContent="";
-  const rest=items.filter(x=>x.date>t&&x.type==="out"&&["bank","cash"].includes(walletOf(x)));
+  const rest=items.filter(x=>x.date>t&&x.type==="out");
   const restFix=rest.filter(x=>x.fixed).reduce((a,x)=>a+x.amount,0),restOther=rest.filter(x=>!x.fixed).reduce((a,x)=>a+x.amount,0);
   const savedT=S.goals.reduce((a,g)=>a+(g.saved||0),0);
-  const inSoon=items.filter(x=>x.date>t&&x.type==="in"&&["bank","cash"].includes(walletOf(x))).reduce((a,x)=>a+x.amount,0);
-  const have=w.bank+w.cash,free=have+inSoon-restFix-restOther-savedT;
+  const inSoon=items.filter(x=>x.date>t&&x.type==="in").reduce((a,x)=>a+x.amount,0);
+  const have=Object.values(w).reduce((a,v)=>a+v,0),free=have+inSoon-restFix-restOther-savedT;
   $("free").textContent=money(free);$("free").style.color=free<0?"var(--out)":"";
   const[yy,mm,dd]=t.split("-").map(Number),daysLeft=dim(yy,mm)-dd+1;
   $("daily").textContent=free>0?`${money(free/daysLeft)} ליום · ${daysLeft===1?"יום אחרון בחודש":daysLeft+" ימים עד סוף החודש"}`:"אין כרגע כסף פנוי לבזבוז";
@@ -687,7 +688,7 @@ function settings(){
   <button type="button" data-go="cats">קטגוריות וסוגים<small>${S.catsOut.length} הוצאות · ${S.catsIn.length} הכנסות</small></button>
   <button type="button" data-go="budgets">תקציבים והתראות<small>${Object.keys(S.budgets).length+Object.keys(S.subBudgets).length} תקציבים</small></button>
   <button type="button" data-go="fixed">הורדות והכנסות קבועות<small>${S.fixed.filter(f=>!f.until).length} פעילים</small></button>
-  <button type="button" data-go="bal">עדכון יתרות<small>עו״ש, מזומן, גיפט קארדים</small></button>
+  <button type="button" data-go="bal">עדכון יתרות<small>עו״ש, מזומן, ביט, פייבוקס, גיפט קארדים</small></button>
   <button type="button" data-go="theme">מראה<small>${S.theme==="dark"?"כהה":S.theme==="light"?"בהיר":"אוטומטי"}</small></button>
   <button type="button" data-go="goals">יעדי חיסכון<small>${S.goals.length} יעדים</small></button>
   <button type="button" data-go="debts">חובות<small>${S.debts.filter(d=>!d.done).length} פתוחים</small></button>
@@ -703,14 +704,14 @@ function methods(){
   const w=balances();
   const block=([k,title])=>{
     const ms=liveMethods(k),multi=!["bank","cash"].includes(k);
-    return`<div class="kind"><h3>${esc(title)}</h3>${ms.map(m=>`<div class="mrow"><input data-mn="${esc(m.id)}" value="${esc(m.name)}" aria-label="שם">${multi?`<button type="button" class="danger x" data-mdel="${esc(m.id)}" aria-label="הסרת ${esc(m.name)}">✕</button>`:"<span></span>"}</div>${k==="gift"?`<p class="note">יתרה: <span class="num">${money(w[m.id]||0)}</span></p>`:""}`).join("")}
-    ${multi?`<div class="inrow"><input id="mAdd_${k}" placeholder="${k==="check"?"למשל: צ׳קים מבנק לאומי":k==="credit"?"למשל: ויזה כאל, מקס, ישראכרט":k==="app"?"למשל: פייפאל, Apple Pay":"למשל: BuyMe, תו הזהב"}">${k==="gift"?`<input id="mBal" inputmode="decimal" placeholder="יתרה ₪" style="width:7em;flex:none">`:""}<button type="button" data-madd="${k}">הוספה</button></div>`:""}</div>`;
+    return`<div class="kind"><h3>${esc(title)}</h3>${ms.map(m=>`<div class="mrow"><input data-mn="${esc(m.id)}" value="${esc(m.name)}" aria-label="שם">${multi?`<button type="button" class="danger x" data-mdel="${esc(m.id)}" aria-label="הסרת ${esc(m.name)}">✕</button>`:"<span></span>"}</div>${k==="gift"||k==="app"?`<p class="note">יתרה: <span class="num">${money(w[m.id]||0)}</span></p>`:""}`).join("")}
+    ${multi?`<div class="inrow"><input id="mAdd_${k}" placeholder="${k==="check"?"למשל: צ׳קים מבנק לאומי":k==="credit"?"למשל: ויזה כאל, מקס, ישראכרט":k==="app"?"למשל: פייפאל, Apple Pay":"למשל: BuyMe, תו הזהב"}">${k==="gift"||k==="app"?`<input id="mBal_${k}" inputmode="decimal" placeholder="יתרה ₪" style="width:7em;flex:none">`:""}<button type="button" data-madd="${k}">הוספה</button></div>`:""}</div>`;
   };
-  dialog("אמצעי תשלום",`<p class="note">אשראי, צ׳קים ואפליקציות יורדים מהעו״ש. צ׳ק דחוי? רושמים אותו בתאריך הפירעון, והוא יופיע כ״צפוי״ עד אז. למזומן ולכל גיפט קארד יש יתרה משלהם.</p>${KINDS.map(block).join("")}
+  dialog("אמצעי תשלום",`<p class="note">אשראי וצ׳קים יורדים מהעו״ש. לביט, לפייבוקס ולכל אפליקציית תשלום יש יתרה משלה, כמו למזומן. צ׳ק דחוי? רושמים אותו בתאריך הפירעון, והוא יופיע כ״צפוי״ עד אז. גם לכל גיפט קארד יש יתרה משלו.</p>${KINDS.map(block).join("")}
   <div class="drow"><button type="button" class="pri" id="mSave" style="margin:0">שמירת שמות</button></div>`,el=>{
     el.querySelectorAll("[data-mdel]").forEach(b=>b.onclick=()=>{const m=meth(b.dataset.mdel);m.hidden=true;saveS();render();methods();toast(`${m.name} הוסר`,()=>{delete m.hidden;saveS();render();methods()})});
     el.querySelectorAll("[data-madd]").forEach(b=>b.onclick=()=>{const k=b.dataset.madd,v=pick(el,"#mAdd_"+k).value.trim();if(!v)return;const m={id:k+"_"+uid8(),kind:k,name:v};
-      if(k==="gift"){const bal=parseAmt(pick(el,"#mBal").value||"0");m.opening=isFinite(bal)?bal:0}
+      if(k==="gift"||k==="app"){const bal=parseAmt(pick(el,"#mBal_"+k).value||"0");m.opening=isFinite(bal)?bal:0}
       S.methods.push(m);saveS();render();methods();toast(`${v} נוסף`)});
     pick(el,"#mSave").onclick=()=>{el.querySelectorAll("[data-mn]").forEach(i=>{const v=i.value.trim();if(v)meth(i.dataset.mn).name=v});saveS();render();toast("נשמר");settings()};
   },settings);
@@ -763,7 +764,7 @@ function budgets(){
   },fromSet());
 }
 function setBal(){
-  const w=balances(),gifts=liveMethods("gift");
+  const w=balances(),gifts=liveMethods().filter(ownWallet);
   const r2=v=>Math.round(v*100)/100;
   dialog("עדכון יתרות",`<p class="note">המספר בבנק שונה? הכניסי את היתרות האמיתיות של היום, והחישוב ימשיך מהן. התנועות הקודמות נשמרות.</p>
   <label>עו״ש</label><input id="b_bank" class="amt" inputmode="decimal" value="${r2(w.bank)}">
