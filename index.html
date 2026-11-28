@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261128224519">
+<meta name="pocket-version" content="20261128224538">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -1090,7 +1090,7 @@ const MY_VER=(document.querySelector('meta[name="pocket-version"]')||{}).content
 async function checkUpdate(){
   try{
     const r=await fetch("index.html?u="+Date.now(),{cache:"no-store"});if(!r.ok)return;
-    const m=(await r.text()).match(/name="pocket-version" content="20261128224519"]+)"/);if(!m||m[1]===MY_VER)return;
+    const m=(await r.text()).match(/name="pocket-version"\s+content="([^"]+)"/);if(!m||m[1]===MY_VER)return;
     let tried="";try{tried=sessionStorage.getItem("pocket-upd")||""}catch(e){}
     if(tried===m[1]||$("addDlg").open||$("dlg").open)return;
     try{sessionStorage.setItem("pocket-upd",m[1]);if(!locked)sessionStorage.setItem("pocket-skip-lock","1")}catch(e){}
