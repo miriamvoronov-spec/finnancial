@@ -687,6 +687,7 @@ function settings(){
   <button type="button" data-go="goals">יעדי חיסכון<small>${S.goals.length} יעדים</small></button>
   <button type="button" data-go="debts">חובות<small>${S.debts.filter(d=>!d.done).length} פתוחים</small></button>
   <button type="button" data-go="lock">נעילה ופרטיות<small>${LOCK?({pin:"קוד",password:"סיסמה",pattern:"דפוס"})[LOCK.type]+(LOCK.bio?" + אצבע":""):"כבויה"}</small></button>
+  <button type="button" data-go="mail">מייל ותזכורות<small>${S.email?esc(S.email):"שליחה לעצמי ותזכורות ביומן"}</small></button>
   <button type="button" data-go="backup">גיבוי ושחזור<small>שמירת קובץ גיבוי או טעינה ממנו</small></button>
   <button type="button" data-go="name">השם שלי<small>${esc(S.userName||"—")}</small></button>
   </div><p class="note">${esc(storeNote)}</p>`,el=>{
@@ -867,7 +868,7 @@ function themeDlg(){
     el.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{S.theme=b.dataset.th;saveS();render();themeDlg()});
   },settings);
 }
-const GO={lock:lockDlg,backup:backupDlg,goals,debts,theme:themeDlg,methods,cats:manageCats,budgets,fixed:listFixed,bal:setBal,name:rename,settings,tx:()=>show("tx"),trends:()=>show("trends")};
+const GO={mail:mailDlg,lock:lockDlg,backup:backupDlg,goals,debts,theme:themeDlg,methods,cats:manageCats,budgets,fixed:listFixed,bal:setBal,name:rename,settings,tx:()=>show("tx"),trends:()=>show("trends")};
 let storeNote="";
 
 /* ---------- events ---------- */
@@ -928,6 +929,68 @@ $("setupForm").onsubmit=e=>{e.preventDefault();const a=parseAmt($("openAmt").val
   const c=parseAmt($("openCash").value||"0");
   S={appName:"Pocket",userName:$("userName").value.trim(),opening:a,cashOpening:isFinite(c)?c:0,openingDate:today(),catsIn:DEF_IN.slice(),catsOut:DEF_OUT.slice(),subs:clone(DEF_SUBS),budgets:{},subBudgets:{},fixed:[],methods:clone(DEF_METHODS)};saveS();show("home")};
 $("fDate").value=today();
+
+/* ---------- email & calendar reminders ---------- */
+function openMail(subject,body){
+  if(!S.email){toast("קודם צריך לשמור את המייל שלך");return false}
+  const a=document.createElement("a");a.href=`mailto:${encodeURIComponent(S.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;document.body.appendChild(a);a.click();a.remove();return true;
+}
+function monthText(){
+  const mk=mkOf(today()),it=monthItems(mk),w=balances(),inc=sumT(it,"in"),exp=sumT(it,"out");
+  const by={};it.filter(x=>x.type==="out").forEach(x=>by[x.cat]=(by[x.cat]||0)+x.amount);
+  const lines=[`Pocket – סיכום ${mName(mk)}`,"",`יתרה בעו״ש: ${money(w.bank)}`,`מזומן: ${money(w.cash)}`,`הכנסות החודש: ${money(inc)}`,`הוצאות החודש: ${money(exp)}`,`מאזן: ${money(inc-exp)}`];
+  const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+  if(rows.length){lines.push("","לאן הלך הכסף:");rows.forEach(([c,v])=>lines.push(`• ${c}: ${money(v)}${S.budgets[c]?` (תקציב ${money(S.budgets[c])})`:""}`))}
+  const al=budgetChecks(mk).filter(x=>x.r>=.8);if(al.length){lines.push("","התראות תקציב:");al.forEach(x=>lines.push("• "+alertText(x)))}
+  return lines.join("\n");
+}
+function fixedText(){
+  const act=S.fixed.filter(f=>!f.until);if(!act.length)return"אין קבועים פעילים.";
+  return["Pocket – הקבועים שלי",""].concat(act.map(f=>`• ${f.type==="in"?"הכנסה":"הוצאה"}: ${f.cat}${f.name?" ("+f.name+")":""} – ${money(f.amount)} בכל ${f.day} לחודש`)).join("\n");
+}
+function debtsText(){
+  const od=S.debts.filter(d=>!d.done);if(!od.length)return"אין חובות פתוחים.";
+  return["Pocket – חובות פתוחים",""].concat(od.map(d=>`• ${d.dir==="owed"?"חייב/ת לי":"אני חייבת ל"}${d.dir==="owed"?" "+d.person:d.person}: ${money(d.amount-(d.paid||0))}${d.note?" – "+d.note:""}`)).join("\n");
+}
+const icsEsc=s=>String(s).replace(/([\;,])/g,"\\$1").replace(/\n/g,"\\n");
+const icsDate=d=>`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}`;
+function downloadIcs(name,events){
+  const now=new Date(),stamp=now.toISOString().replace(/[-:]/g,"").replace(/\.\d+/,"");
+  const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Pocket//HE","CALSCALE:GREGORIAN","METHOD:PUBLISH"];
+  for(const e of events){L.push("BEGIN:VEVENT",`UID:${e.uid}@pocket`,`DTSTAMP:${stamp}`,e.start,`RRULE:${e.rrule}`,`SUMMARY:${icsEsc(e.title)}`,`DESCRIPTION:${icsEsc(e.desc||"")}`,"BEGIN:VALARM","ACTION:DISPLAY",`DESCRIPTION:${icsEsc(e.title)}`,`TRIGGER:${e.trigger}`,"END:VALARM","END:VEVENT")}
+  L.push("END:VCALENDAR");
+  const blob=new Blob([L.join("\r\n")],{type:"text/calendar"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
+function mailDlg(){
+  dialog("מייל ותזכורות",`
+  <label for="mE">המייל שלך</label><div class="inrow" style="margin:0"><input id="mE" type="email" dir="ltr" inputmode="email" autocomplete="email" placeholder="name@gmail.com" value="${esc(S.email||"")}"><button type="button" id="mSv">שמירה</button></div>
+  <div class="kind"><h3>שליחה לעצמי במייל</h3><p class="note">נפתחת אפליקציית המייל עם הכל מוכן, ונשאר רק ללחוץ שליחה.</p>
+  <div class="menu"><button type="button" data-m="month">סיכום החודש<small>יתרה, הכנסות, הוצאות ותקציבים</small></button>
+  <button type="button" data-m="fixed">רשימת הקבועים<small>${S.fixed.filter(f=>!f.until).length} פעילים</small></button>
+  <button type="button" data-m="debts">חובות פתוחים<small>${S.debts.filter(d=>!d.done).length} פתוחים</small></button>
+  <button type="button" data-m="note">הודעה חופשית לעצמי<small>תזכורת, רעיון, כל דבר</small></button></div>
+  <div id="noteBox" hidden><label for="mN">מה לשלוח?</label><textarea id="mN" rows="4" style="width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)"></textarea><div class="drow"><button type="button" class="pri" id="mNs" style="margin:0">פתיחה במייל</button></div></div></div>
+  <div class="kind"><h3>תזכורות ביומן של הטלפון</h3><p class="note">האפליקציה לא יכולה לשלוח מיילים לבד, כי אין לה שרת. במקום זה היא מוסיפה תזכורות ליומן של הטלפון, והיומן מתריע בזמן.</p>
+  <div class="menu"><button type="button" data-r="fixed">תזכורת לפני כל הורדה קבועה<small>יום לפני, כל חודש</small></button>
+  <button type="button" data-r="weekly">תזכורת שבועית לעדכן הוצאות<small>כל יום ראשון ב־20:00</small></button></div></div>`,el=>{
+    const saveE=()=>{const v=pick(el,"#mE").value.trim();if(v&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){toast("כתובת המייל לא נראית תקינה");return false}S.email=v;saveS();return true};
+    pick(el,"#mSv").onclick=()=>{if(saveE())toast(S.email?"המייל נשמר":"המייל נמחק")};
+    el.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{if(!saveE())return;const k=b.dataset.m;
+      if(k==="note"){pick(el,"#noteBox").hidden=false;pick(el,"#mN").focus();return}
+      const t={month:[`Pocket – סיכום ${mName(mkOf(today()))}`,monthText()],fixed:["Pocket – הקבועים שלי",fixedText()],debts:["Pocket – חובות פתוחים",debtsText()]}[k];openMail(t[0],t[1])});
+    pick(el,"#mNs").onclick=()=>{if(!saveE())return;const v=pick(el,"#mN").value.trim();if(!v)return toast("כתבי משהו קודם");openMail("Pocket – תזכורת לעצמי",v)};
+    el.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{
+      if(b.dataset.r==="fixed"){const act=S.fixed.filter(f=>!f.until&&f.type==="out");if(!act.length)return toast("אין הורדות קבועות פעילות");
+        const t=new Date(today()+"T12:00");
+        downloadIcs("pocket-fixed.ics",act.map(f=>{let d=new Date(t.getFullYear(),t.getMonth(),Math.min(f.day,dim(t.getFullYear(),t.getMonth()+1)));if(d<=t)d=new Date(t.getFullYear(),t.getMonth()+1,Math.min(f.day,dim(t.getFullYear(),t.getMonth()+2)));
+          return{uid:"fx-"+f.id,start:`DTSTART;VALUE=DATE:${icsDate(d)}`,rrule:`FREQ=MONTHLY;BYMONTHDAY=${f.day>28?-1:f.day}`,title:`Pocket: יורד היום ${f.cat} – ${money(f.amount)}`,desc:f.name||"הורדה קבועה",trigger:"-PT12H"}}));
+        toast("פתחי את הקובץ שירד כדי להוסיף ליומן")}
+      else{const d=new Date();d.setDate(d.getDate()+((7-d.getDay())%7||7));
+        downloadIcs("pocket-weekly.ics",[{uid:"weekly",start:`DTSTART:${icsDate(d)}T200000`,rrule:"FREQ=WEEKLY;BYDAY=SU",title:"Pocket: לעדכן הוצאות של השבוע",desc:"https://miriamvoronov-spec.github.io/finnancial/",trigger:"PT0M"}]);
+        toast("פתחי את הקובץ שירד כדי להוסיף ליומן")}
+    });
+  },settings);
+}
 
 /* ---------- lock (per device, per user) ---------- */
 const LK="pocket-lock";
@@ -992,7 +1055,8 @@ async function lockDlg(){
   <div class="kind"><h3>מתי לנעול</h3><select id="ltAfter" style="margin-top:8px"><option value="0">מיד כשיוצאים מהאפליקציה</option><option value="60">אחרי דקה</option><option value="300">אחרי 5 דקות</option></select></div>
   <div class="drow"><button type="button" id="ltNow">נעילה עכשיו</button><button type="button" class="danger" id="ltOff">ביטול הנעילה</button></div>`:""}`,el=>{
     const body=pick(el,"#ltBody");
-    const save=async(type,secret)=>{const salt=b64(rnd(16));LOCK={type,salt,hash:await hashSecret(salt,secret),len:type==="pin"?secret.length:0,bio:LOCK&&LOCK.bio||null,after:LOCK&&LOCK.after!=null?LOCK.after:60};saveLock();toast("הנעילה נשמרה");lockDlg()};
+    const save=async(type,secret)=>{const salt=b64(rnd(16));LOCK={type,salt,hash:await hashSecret(salt,secret),len:type==="pin"?secret.length:0,bio:LOCK&&LOCK.bio||null,after:LOCK&&LOCK.after!=null?LOCK.after:60};saveLock();toast("הנעילה נשמרה");
+      if(bioOk&&!LOCK.bio){dialog("גם טביעת אצבע?",`<p>אפשר לפתוח את Pocket גם עם טביעת אצבע או זיהוי פנים, בלי להקליד כל פעם.</p><div class="drow"><button type="button" class="pri" id="bY" style="margin:0">כן, להפעיל</button><button type="button" id="bN">לא עכשיו</button></div>`,e2=>{pick(e2,"#bN").onclick=()=>lockDlg();pick(e2,"#bY").onclick=async()=>{try{LOCK.bio=await bioRegister();saveLock();toast("טביעת אצבע / זיהוי פנים הופעלו")}catch(err){toast("ההפעלה לא הושלמה")}lockDlg()}},lockDlg)}else lockDlg()};
     const build=()=>{
       el.querySelectorAll("[data-lt]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lt===pick2));
       if(pick2==="pin"){body.innerHTML=`<label>קוד חדש (4–6 ספרות)</label><input id="p1" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"><label>שוב, לאישור</label><input id="p2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"><div class="drow"><button type="button" class="pri" id="pS" style="margin:0">שמירת הקוד</button></div>`;
