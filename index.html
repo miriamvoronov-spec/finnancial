@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261128233233">
+<meta name="pocket-version" content="20261128233305">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -465,7 +465,7 @@ function renderHome(){
   $("today").textContent=new Date().toLocaleDateString("he-IL",{weekday:"long",day:"numeric",month:"long"});
   const cc=items.filter(x=>x.type==="out"&&x.date<=t&&methodOf(x).kind==="credit");
   const ccBy={};cc.forEach(x=>{const m=methodOf(x);ccBy[m.name]=(ccBy[m.name]||0)+x.amount});
-  $("wallets").innerHTML=`<span>מזומן: <b class="num">${money(w.cash)}</b></span>`+liveMethods().filter(ownWallet).map(m=>`<span>${esc(m.name)}: <b class="num">${money(w[m.id]||0)}</b></span>`).join("")+Object.entries(ccBy).map(([n,v])=>`<span>צבור ב${esc(n)} החודש: <b class="num">${money(v)}</b></span>`).join("");
+  $("wallets").innerHTML=`<span>מזומן: <b class="num">${money(w.cash)}</b></span>`+liveMethods().filter(ownWallet).map(m=>`<span>${esc(m.name)}: <b class="num">${money(w[m.id]||0)}</b></span>`).join("");
   $("balSub").textContent="";
   const rest=items.filter(x=>x.date>t&&x.type==="out");
   const restFix=rest.filter(x=>x.fixed).reduce((a,x)=>a+x.amount,0),restOther=rest.filter(x=>!x.fixed).reduce((a,x)=>a+x.amount,0);
