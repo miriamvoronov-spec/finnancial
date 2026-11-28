@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
+<meta name="pocket-version" content="20261128224519">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -1082,7 +1083,23 @@ async function lockDlg(){
 /* ---------- boot ---------- */
 function finish(note){loaded=true;storeNote=note;show(location.hash.slice(1)||"home")}
 loadLocal();
-if(LOCK)showLock();
+let skipLock=false;try{skipLock=sessionStorage.getItem("pocket-skip-lock")==="1";sessionStorage.removeItem("pocket-skip-lock")}catch(e){}
+if(LOCK&&!skipLock)showLock();
+/* auto-update: when the app comes back to the screen, load a newer version if one is out */
+const MY_VER=(document.querySelector('meta[name="pocket-version"]')||{}).content||"";
+async function checkUpdate(){
+  try{
+    const r=await fetch("index.html?u="+Date.now(),{cache:"no-store"});if(!r.ok)return;
+    const m=(await r.text()).match(/name="pocket-version" content="20261128224519"]+)"/);if(!m||m[1]===MY_VER)return;
+    let tried="";try{tried=sessionStorage.getItem("pocket-upd")||""}catch(e){}
+    if(tried===m[1]||$("addDlg").open||$("dlg").open)return;
+    try{sessionStorage.setItem("pocket-upd",m[1]);if(!locked)sessionStorage.setItem("pocket-skip-lock","1")}catch(e){}
+    location.reload();
+  }catch(e){}
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});
+setInterval(()=>{if(!document.hidden)checkUpdate()},5*60*1000);
+setTimeout(checkUpdate,3000);
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 finish("הנתונים נשמרים במכשיר הזה בלבד. מומלץ לגבות מדי פעם בהגדרות ← גיבוי ושחזור.");
 if("serviceWorker" in navigator&&!window.Capacitor)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
