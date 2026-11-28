@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261128233305">
+<meta name="pocket-version" content="20261128233632">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -78,6 +78,7 @@ details.cats summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
 .tx .s{align-self:stretch;border-radius:3px}
 .tx.in .s{background:var(--in)}.tx.out .s{background:var(--out)}.tx.atm .s{background:var(--acc)}
 .tx .t{font-weight:700}.tx .n{font-size:13px;color:var(--mut)}
+.amc{display:flex;flex-direction:column;align-items:flex-end;gap:1px}.rb{font-size:13px;color:var(--mut);font-weight:500}
 .tx .a{font-weight:800;font-size:17px}.tx.in .a{color:var(--in)}.tx.out .a{color:var(--out)}.tx.atm .a{color:var(--acc)}
 .tx.future{opacity:.6}
 .badge{display:inline-block;font-size:12px;font-weight:500;padding:0 8px;border-radius:999px;margin-inline-start:6px;vertical-align:1px;background:var(--soft);color:var(--mut);border:1px solid var(--line)}
@@ -408,12 +409,13 @@ function balances(){
   }
   return w;
 }
-function calItems(mk){return (month(mk).tx||[]).map(t=>({...t})).concat(fixedOcc(mk,mk))}
+function calItems(mk){return (month(mk).tx||[]).map((t,i)=>({...t,seq:1000+i})).concat(fixedOcc(mk,mk).map(x=>({...x,seq:0})))}
+const byNewest=(a,b)=>b.date.localeCompare(a.date)||(b.seq||0)-(a.seq||0);
 const cyc=()=>Math.min(28,Math.max(1,(S&&S.cycleDay)||15));
 function periodOf(date){const[y,m,d]=date.split("-").map(Number),k=`${y}-${pad(m)}`;return d>=cyc()?k:addM(k,-1)}
 function periodRange(pk){const c=cyc(),start=`${pk}-${pad(c)}`,n=addM(pk,1);let end;if(c===1){const[y,m]=pk.split("-").map(Number);end=`${pk}-${pad(dim(y,m))}`}else end=`${n}-${pad(c-1)}`;return[start,end]}
 function pName(pk){const[s,e]=periodRange(pk);if(cyc()===1)return mName(pk);const f=x=>{const[,m,d]=x.split("-").map(Number);return`${d} ב${MONTHS[m-1]}`};return`${f(s)} – ${f(e)}`}
-function monthItems(pk){const[s,e]=periodRange(pk);return calItems(pk).concat(calItems(addM(pk,1))).filter(x=>x.date>=s&&x.date<=e).sort((a,b)=>b.date.localeCompare(a.date))}
+function monthItems(pk){const[s,e]=periodRange(pk);return calItems(pk).concat(calItems(addM(pk,1))).filter(x=>x.date>=s&&x.date<=e).sort(byNewest)}
 const sumT=(it,ty)=>it.filter(x=>x.type===ty).reduce((a,x)=>a+x.amount,0);
 function spent(mk,cat,sub){return monthItems(mk).filter(x=>x.type==="out"&&x.cat===cat&&(!sub||x.sub===sub)).reduce((a,x)=>a+x.amount,0)}
 const lvl=r=>r>1?"over":r>=.9?"w2":r>=.8?"w1":"ok";
@@ -503,11 +505,28 @@ function renderHome(){
   $("tDebt").textContent=od.length?`מגיע לי ${money(owed)} · אני חייבת ${money(owe)}`:"מי חייב לי ולמי אני חייבת";
   const nf=S.fixed.filter(f=>!f.until).length;$("tFix").textContent=nf?`${nf} פעילים`:"הורדות והכנסות קבועות";
 }
+function runningBalances(){
+  const w={bank:S.opening,cash:S.cashOpening};for(const m of S.methods)if(ownWallet(m))w[m.id]=m.opening||0;
+  const ev=[];let last=mkOf(today());
+  for(const k in M){M[k].tx.forEach((x,i)=>ev.push({...x,seq:1000+i}));for(const x of M[k].tx)if(mkOf(x.date)>last)last=mkOf(x.date)}
+  const first=S.fixed.reduce((a,f)=>f.from&&mkOf(f.from)<a?mkOf(f.from):a,mkOf(S.openingDate));
+  fixedOcc(first<last?first:last,addM(last,1)).forEach(x=>ev.push({...x,seq:0}));
+  ev.sort((a,b)=>a.date.localeCompare(b.date)||(a.seq||0)-(b.seq||0));
+  const out={};
+  for(const x of ev){
+    if(x.type==="atm"){w.bank-=x.amount;w.cash+=x.amount;out[x.id]={k:"bank",v:w.bank};continue}
+    const k=walletOf(x);w[k]=(w[k]||0)+sign(x);out[x.id]={k,v:w[k]};
+  }
+  return out;
+}
+let RB={};
+function rbLabel(x){const r=RB[x.id];if(!r)return"";const name=r.k==="bank"?"":r.k==="cash"?"מזומן ":((meth(r.k)||{}).name||"")+" ";return`<span class="rb">${name?esc(name.trim())+": ":""}<span class="num">${money(r.v)}</span></span>`}
 function txRow(x,t){
   const fut=x.date>t,m=x.type==="atm"?null:methodOf(x);
-  return `<button type="button" class="tx ${x.type}${fut?" future":""}" data-id="${esc(x.id)}" data-mk="${esc(x.mk||mkOf(x.date))}"><span class="s"></span><span><span class="t">${x.type==="atm"?ATM:esc(x.cat)+(x.sub?` · ${esc(x.sub)}`:"")}</span>${x.fixed?`<span class="badge fx">קבוע</span>`:""}${x.inst?`<span class="badge inst">תשלום ${x.inst.k}/${x.inst.n}</span>`:""}${fut?`<span class="badge">צפוי</span>`:""}<br><span class="n">${m&&m.id!=="bank"?esc(m.name)+(x.note?" · ":""):""}${esc(x.note)}</span></span><span class="a num">${x.type==="in"?"+":x.type==="atm"?"⇄ ":"−"}${money(x.amount)}</span></button>`;
+  return `<button type="button" class="tx ${x.type}${fut?" future":""}" data-id="${esc(x.id)}" data-mk="${esc(x.mk||mkOf(x.date))}"><span class="s"></span><span><span class="t">${x.type==="atm"?ATM:esc(x.cat)+(x.sub?` · ${esc(x.sub)}`:"")}</span>${x.fixed?`<span class="badge fx">קבוע</span>`:""}${x.inst?`<span class="badge inst">תשלום ${x.inst.k}/${x.inst.n}</span>`:""}${fut?`<span class="badge">צפוי</span>`:""}<br><span class="n">${m&&m.id!=="bank"?esc(m.name)+(x.note?" · ":""):""}${esc(x.note)}</span></span><span class="amc"><span class="a num">${x.type==="in"?"+":x.type==="atm"?"⇄ ":"−"}${money(x.amount)}</span>${rbLabel(x)}</span></button>`;
 }
 function renderSearch(){
+  RB=runningBalances();
   const qq=$("q").value.trim().toLowerCase(),on=!!qq;
   $("monthWrap").hidden=on;$("results").hidden=!on;if(!on)return;
   const t=today(),all=[];
@@ -522,6 +541,7 @@ function renderSearch(){
 function renderMonth(){
   renderSearch();
   if(!viewM)viewM=periodOf(today());
+  RB=runningBalances();
   const mk=viewM,items=monthItems(mk),t=today();
   $("monthH").textContent=pName(mk);
   const inc=sumT(items,"in"),exp=sumT(items,"out");
@@ -541,8 +561,7 @@ function renderMonth(){
   let last="",h="";
   for(const x of items){
     if(x.date!==last){h+=`<div class="day">${esc(dName(x.date))}</div>`;last=x.date}
-    const fut=x.date>t,m=x.type==="atm"?null:methodOf(x);
-    h+=`<button type="button" class="tx ${x.type}${fut?" future":""}" data-id="${esc(x.id)}" data-mk="${esc(x.mk||mkOf(x.date))}"><span class="s"></span><span><span class="t">${x.type==="atm"?ATM:esc(x.cat)+(x.sub?` · ${esc(x.sub)}`:"")}</span>${x.fixed?`<span class="badge fx">קבוע</span>`:""}${x.inst?`<span class="badge inst">תשלום ${x.inst.k}/${x.inst.n}</span>`:""}${fut?`<span class="badge">צפוי</span>`:""}<br><span class="n">${m&&m.id!=="bank"?esc(m.name)+(x.note?" · ":""):""}${esc(x.note)}</span></span><span class="a num">${x.type==="in"?"+":x.type==="atm"?"⇄ ":"−"}${money(x.amount)}</span></button>`;
+    h+=txRow(x,t);
   }
   $("list").innerHTML=h;
 }
