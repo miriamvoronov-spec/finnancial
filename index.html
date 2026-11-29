@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261128233632">
+<meta name="pocket-version" content="20261129201142">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -310,7 +310,8 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
     <p class="note" id="budNote"></p>
   </div>
   <label for="fDate">תאריך</label><input id="fDate" type="date" required>
-  <label for="fNote">הערה (לא חובה)</label><input id="fNote" placeholder="למשל: יום הולדת לנועה">
+  <label for="fNote">הערה (לא חובה)</label><input id="fNote" list="noteDL" autocomplete="off" placeholder="למשל: יום הולדת לנועה"><datalist id="noteDL"></datalist>
+  <div class="chips" id="noteChips" style="margin-top:8px"></div>
   <label class="check" id="fixedLbl" style="margin-top:16px"><input type="checkbox" id="fFixed"> חוזר כל חודש (הורדה / הכנסה קבועה)</label>
   <label class="check" id="instLbl" style="margin-top:12px"><input type="checkbox" id="fInst"> בתשלומים</label>
   <div id="instWrap" hidden><div class="instBox"><input id="fN" type="number" min="2" max="60" inputmode="numeric" value="3" aria-label="מספר תשלומים"><span id="instInfo" class="note" style="margin:0"></span></div>
@@ -617,6 +618,7 @@ function renderForm(){
     }
     $("budNote").textContent=notes.length?"תקציב החודש – "+notes.join(" | "):"";
   }
+  renderNoteChips();
   const fx=$("fFixed").checked;
   $("instLbl").hidden=atm||type!=="out"||fx;if($("instLbl").hidden)$("fInst").checked=false;
   $("fixedLbl").hidden=atm||$("fInst").checked;
@@ -625,6 +627,21 @@ function renderForm(){
   $("fSubmit").textContent=atm?"רישום משיכה":"הוספת "+(type==="in"?"הכנסה":"הוצאה")+(fx?" קבועה":"");
   $("fSubmit").style.cssText=atm?"":`background:${type==="in"?"var(--in)":"var(--out)"};border-color:transparent;color:#fff`;
 }
+function noteList(){
+  const info={};
+  const touch=(n,cat,date)=>{n=(n||"").trim();if(!n)return;const o=info[n]||(info[n]={n,cats:{},last:""});if(cat)o.cats[cat]=(o.cats[cat]||0)+1;if(date>o.last)o.last=date};
+  for(const k in M)for(const x of M[k].tx||[])touch(x.note,x.cat,x.date);
+  for(const f of S.fixed)touch(f.name,f.cat,f.from||"");
+  (S.notes||[]).forEach((n,i)=>{touch(n,"","");info[n.trim()]&&(info[n.trim()].rank=i)});
+  return Object.values(info).sort((a,b)=>((b.cats[selCat]||0)>0)-((a.cats[selCat]||0)>0)||(a.rank??999)-(b.rank??999)||b.last.localeCompare(a.last)).map(o=>o.n);
+}
+function renderNoteChips(){
+  const all=noteList(),q=$("fNote").value.trim();
+  $("noteDL").innerHTML=all.slice(0,50).map(n=>`<option value="${esc(n)}"></option>`).join("");
+  const show=all.filter(n=>n!==q&&(!q||n.includes(q))).slice(0,8);
+  $("noteChips").innerHTML=show.map(n=>`<button type="button" class="chip" data-note="${esc(n)}">${esc(n)}</button>`).join("");
+}
+function rememberNote(n){n=(n||"").trim();if(!n)return;S.notes=[n].concat((S.notes||[]).filter(x=>x!==n)).slice(0,60)}
 function openAdd(t,m){type=t||"out";selSub=null;selMeth=m||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
 
 /* ---------- toast ---------- */
@@ -646,7 +663,7 @@ function methOptions(cur){return KINDS.map(([k,n])=>{const ms=S.methods.filter(m
 function subOptions(c,cur){const l=(S.subs[c]||[]).slice();if(cur&&!l.includes(cur))l.push(cur);return`<option value="">—</option>`+l.map(s=>`<option ${s===cur?"selected":""}>${esc(s)}</option>`).join("")}
 
 function editTx(mk,id){
-  const t=month(mk).tx.find(x=>x.id===id);if(!t)return;
+  const t=month(mk).tx.find(x=>x.id===id);if(!t)return;renderNoteChips();
   const atm=t.type==="atm";
   dialog(atm?"עריכת משיכה":`עריכת ${t.type==="in"?"הכנסה":"הוצאה"}`,`
   <div ${atm?"hidden":""}><label>סוג</label><select id="eT"><option value="out" ${t.type==="out"?"selected":""}>הוצאה</option><option value="in" ${t.type==="in"?"selected":""}>הכנסה</option></select></div>
@@ -655,14 +672,14 @@ function editTx(mk,id){
   <label>קטגוריה</label><select id="eC">${catOptions(atm?"out":t.type,t.cat)}</select>
   <label>סוג</label><select id="eU">${subOptions(t.cat,t.sub)}</select></div>
   <label>תאריך</label><input id="eD" type="date" value="${esc(t.date)}">
-  <label>הערה</label><input id="eN" value="${esc(t.note)}">
+  <label>הערה</label><input id="eN" list="noteDL" autocomplete="off" value="${esc(t.note)}">
   <div class="drow"><button type="button" class="pri" id="eS" style="margin:0">שמירה</button><button type="button" class="danger" id="eX">מחיקה</button></div>${t.inst?`<p class="note">תשלום ${t.inst.k} מתוך ${t.inst.n} · מחיר מלא ${money(t.inst.total)}</p><div class="drow"><button type="button" class="danger" id="eXA">מחיקת כל ${t.inst.n} התשלומים</button></div>`:""}`,el=>{
     if(t.inst)pick(el,"#eXA").onclick=()=>{const g=t.inst.g,saved={};for(const k in M){const b=M[k].tx.length;const keep=M[k].tx.filter(x=>!(x.inst&&x.inst.g===g));if(keep.length!==b){saved[k]=M[k].tx;M[k].tx=keep;saveM(k)}}close();render();toast("כל התשלומים נמחקו",()=>{for(const k in saved){M[k].tx=saved[k];saveM(k)}render()})};
     pick(el,"#eT").onchange=e=>{pick(el,"#eC").innerHTML=catOptions(e.target.value,t.cat);pick(el,"#eU").innerHTML=subOptions(pick(el,"#eC").value)};
     pick(el,"#eC").onchange=e=>pick(el,"#eU").innerHTML=subOptions(e.target.value);
     pick(el,"#eS").onclick=()=>{
       const a=parseAmt(pick(el,"#eA").value),d=pick(el,"#eD").value;if(!(a>0)||!d)return toast("צריך סכום ותאריך");
-      const note=pick(el,"#eN").value.trim();
+      const note=pick(el,"#eN").value.trim();if(note){rememberNote(note);saveS()}
       const nt=atm?{...t,amount:a,date:d,note}:{...t,type:pick(el,"#eT").value,method:pick(el,"#eW").value,amount:a,cat:pick(el,"#eC").value,sub:pick(el,"#eU").value,date:d,note};
       delete nt.acct;
       month(mk).tx=month(mk).tx.filter(x=>x.id!==id);const nm=mkOf(d);month(nm).tx.push(nt);
@@ -921,11 +938,14 @@ $("fInst").onchange=renderForm;$("fN").oninput=renderForm;$("fAmt").oninput=()=>
 document.querySelectorAll(".link[data-go]").forEach(b=>b.onclick=()=>{inSet=false;GO[b.dataset.go]()});
 $("giftAdd").onclick=()=>addGift();
 $("gifts").onclick=e=>{const b=e.target.closest("[data-gift]");if(b)openAdd("out",b.dataset.gift)};
+$("fNote").addEventListener("input",renderNoteChips);
+$("noteChips").onclick=e=>{const b=e.target.closest("[data-note]");if(!b)return;$("fNote").value=b.dataset.note;renderNoteChips()};
 $("addClose").onclick=()=>$("addDlg").close();
 $("txForm").onsubmit=e=>{
   e.preventDefault();const a=parseAmt($("fAmt").value),d=$("fDate").value;
   if(!(a>0))return toast("הכניסי סכום");if(!d)return toast("בחרי תאריך");
   const note=$("fNote").value.trim(),mk=mkOf(d);let msg,cls="";
+  if(note){rememberNote(note);saveS()}
   if(type==="atm"){month(mk).tx.push({id:uid8(),type:"atm",amount:a,cat:ATM,date:d,note});saveM(mk);msg=`נרשמה משיכה של ${money(a)} – עברה למזומן`}
   else if($("fFixed").checked){
     const day=Math.min(31,Math.max(1,parseInt($("fDay").value)||+d.slice(8)));
