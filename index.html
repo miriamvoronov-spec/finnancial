@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261129201142">
+<meta name="pocket-version" content="20261129201956">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -134,6 +134,13 @@ td.r,th.r{text-align:end}
 .toast.on{opacity:1;pointer-events:auto}.toast button{background:transparent;color:inherit;border-color:currentColor;min-height:36px}
 .toast.over{background:var(--out);color:#fff}.toast.w2{background:var(--w2);color:#fff}.toast.w1{background:var(--w1);color:#14161a}
 [hidden]{display:none!important}
+.combo{position:relative}.combo input{padding-inline-end:50px}
+#noteArrow{position:absolute;inset-inline-end:4px;top:4px;width:42px;height:36px;min-height:36px;padding:0;border:0;border-radius:8px;background:var(--soft);color:var(--ink);font-size:18px;transition:transform .15s}
+#noteArrow.open{transform:rotate(180deg)}
+.combo-list{position:absolute;inset-inline:0;top:calc(100% + 4px);background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 24px -10px rgba(0,0,0,.35);max-height:240px;overflow:auto;z-index:6}
+.combo-list button{display:block;width:100%;text-align:start;border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:46px;background:transparent;padding:8px 14px}
+.combo-list button:last-child{border-bottom:0}.combo-list button:hover,.combo-list button:focus-visible{background:var(--soft)}
+
 #lock{position:fixed;inset:0;z-index:200;background:var(--hero);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;gap:4px;overflow:auto}
 #lock h2{color:#fff;margin-top:6px}#lock p{margin:4px 0 0;opacity:.92;max-width:320px}
 .lkLogo{background:#fff;border-radius:14px;padding:8px 14px;margin-bottom:8px}.lkLogo .wmk{height:26px}
@@ -310,8 +317,8 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
     <p class="note" id="budNote"></p>
   </div>
   <label for="fDate">תאריך</label><input id="fDate" type="date" required>
-  <label for="fNote">הערה (לא חובה)</label><input id="fNote" list="noteDL" autocomplete="off" placeholder="למשל: יום הולדת לנועה"><datalist id="noteDL"></datalist>
-  <div class="chips" id="noteChips" style="margin-top:8px"></div>
+  <label for="fNote">הערה (לא חובה)</label>
+  <div class="combo"><input id="fNote" autocomplete="off" placeholder="כתבי או בחרי מהרשימה" role="combobox" aria-controls="noteList" aria-expanded="false"><button type="button" id="noteArrow" aria-label="פתיחת רשימת ההערות השמורות">▾</button><div class="combo-list" id="noteList" role="listbox" hidden></div></div><datalist id="noteDL"></datalist>
   <label class="check" id="fixedLbl" style="margin-top:16px"><input type="checkbox" id="fFixed"> חוזר כל חודש (הורדה / הכנסה קבועה)</label>
   <label class="check" id="instLbl" style="margin-top:12px"><input type="checkbox" id="fInst"> בתשלומים</label>
   <div id="instWrap" hidden><div class="instBox"><input id="fN" type="number" min="2" max="60" inputmode="numeric" value="3" aria-label="מספר תשלומים"><span id="instInfo" class="note" style="margin:0"></span></div>
@@ -636,13 +643,18 @@ function noteList(){
   return Object.values(info).sort((a,b)=>((b.cats[selCat]||0)>0)-((a.cats[selCat]||0)>0)||(a.rank??999)-(b.rank??999)||b.last.localeCompare(a.last)).map(o=>o.n);
 }
 function renderNoteChips(){
-  const all=noteList(),q=$("fNote").value.trim();
-  $("noteDL").innerHTML=all.slice(0,50).map(n=>`<option value="${esc(n)}"></option>`).join("");
-  const show=all.filter(n=>n!==q&&(!q||n.includes(q))).slice(0,8);
-  $("noteChips").innerHTML=show.map(n=>`<button type="button" class="chip" data-note="${esc(n)}">${esc(n)}</button>`).join("");
+  $("noteDL").innerHTML=noteList().slice(0,50).map(n=>`<option value="${esc(n)}"></option>`).join("");
+  if(!$("noteList").hidden)fillNoteList(noteFilterAll?"":$("fNote").value.trim());
 }
+let noteFilterAll=false;
+function fillNoteList(q){
+  const show=noteList().filter(n=>!q||n.includes(q));
+  $("noteList").innerHTML=show.length?show.map(n=>`<button type="button" role="option" data-note="${esc(n)}">${esc(n)}</button>`).join(""):`<p class="note" style="padding:10px 12px;margin:0">${q?"אין הערה שמורה כזאת – היא תישמר כשתוסיפי":"עוד אין הערות שמורות. כל הערה שתכתבי תישמר כאן."}</p>`;
+}
+function openNoteList(all){noteFilterAll=all;fillNoteList(all?"":$("fNote").value.trim());$("noteList").hidden=false;$("fNote").setAttribute("aria-expanded","true");$("noteArrow").classList.add("open")}
+function closeNoteList(){$("noteList").hidden=true;$("fNote").setAttribute("aria-expanded","false");$("noteArrow").classList.remove("open")}
 function rememberNote(n){n=(n||"").trim();if(!n)return;S.notes=[n].concat((S.notes||[]).filter(x=>x!==n)).slice(0,60)}
-function openAdd(t,m){type=t||"out";selSub=null;selMeth=m||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
+function openAdd(t,m){closeNoteList();type=t||"out";selSub=null;selMeth=m||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
 
 /* ---------- toast ---------- */
 let tt,undoFn=null;
@@ -938,8 +950,10 @@ $("fInst").onchange=renderForm;$("fN").oninput=renderForm;$("fAmt").oninput=()=>
 document.querySelectorAll(".link[data-go]").forEach(b=>b.onclick=()=>{inSet=false;GO[b.dataset.go]()});
 $("giftAdd").onclick=()=>addGift();
 $("gifts").onclick=e=>{const b=e.target.closest("[data-gift]");if(b)openAdd("out",b.dataset.gift)};
-$("fNote").addEventListener("input",renderNoteChips);
-$("noteChips").onclick=e=>{const b=e.target.closest("[data-note]");if(!b)return;$("fNote").value=b.dataset.note;renderNoteChips()};
+$("noteArrow").onclick=()=>{if($("noteList").hidden)openNoteList(true);else closeNoteList()};
+$("fNote").addEventListener("input",()=>{const q=$("fNote").value.trim();if(q&&noteList().some(n=>n.includes(q)&&n!==q))openNoteList(false);else closeNoteList()});
+$("noteList").onclick=e=>{const b=e.target.closest("[data-note]");if(!b)return;$("fNote").value=b.dataset.note;closeNoteList()};
+$("addDlg").addEventListener("click",e=>{if(!e.target.closest(".combo"))closeNoteList()});
 $("addClose").onclick=()=>$("addDlg").close();
 $("txForm").onsubmit=e=>{
   e.preventDefault();const a=parseAmt($("fAmt").value),d=$("fDate").value;
