@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261129220920">
+<meta name="pocket-version" content="20261129221300">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -308,8 +308,7 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
   <label for="fAmt">סכום (₪)</label>
   <input id="fAmt" class="amt" inputmode="decimal" placeholder="0" required>
   <p class="note" id="atmNote" hidden>משיכה יורדת מהעו״ש ונכנסת לארנק המזומן. היא לא נחשבת הוצאה.</p>
-  <div id="methBox"><span class="flabel" id="methLbl">איך שילמת?</span><div class="chips" id="fMeth"></div><div id="giftPick" hidden></div>
-    <div id="giftNew" hidden style="margin-top:8px"><div class="inrow" style="margin:0"><input id="gfN" placeholder="שם הגיפט קארד, למשל BuyMe"><input id="gfB" inputmode="decimal" placeholder="יתרה ₪" style="width:7em;flex:none"></div><div class="drow" style="margin-top:8px"><button type="button" class="pri" id="gfAdd" style="margin:0">הוספת גיפט קארד</button></div></div></div>
+  <div id="methBox"><span class="flabel" id="methLbl">איך שילמת?</span><div class="chips" id="fMeth"></div></div>
   <div id="catBox">
     <span class="flabel">קטגוריה</span><div class="chips" id="fCats"></div>
     <div class="inrow" id="catAdd" hidden><input id="newCat" placeholder="שם קטגוריה חדשה"><button type="button" id="addCat">הוספה</button></div>
@@ -317,6 +316,7 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
     <div class="inrow" id="subAdd" hidden><input id="newSub" placeholder="סוג חדש, למשל מסעדה"><button type="button" id="addSub">הוספה</button></div></div>
     <p class="note" id="budNote"></p>
   </div>
+  <div id="giftSel" hidden><label for="fGift">מאיזה גיפט קארד?</label><select id="fGift"></select><p class="note" id="giftNone" hidden>עוד אין גיפט קארדים. מוסיפים אותם בדף הבית, בכרטיס "גיפט קארדים".</p></div>
   <label for="fDate">תאריך</label><input id="fDate" type="date" required>
   <label for="fNote">הערה (לא חובה)</label>
   <div class="combo"><input id="fNote" autocomplete="off" placeholder="כתבי או בחרי מהרשימה" role="combobox" aria-controls="noteList" aria-expanded="false"><button type="button" id="noteArrow" aria-label="פתיחת רשימת ההערות השמורות">▾</button><div class="combo-list" id="noteList" role="listbox" hidden></div></div><datalist id="noteDL"></datalist>
@@ -600,17 +600,20 @@ function renderTrends(){
 
 /* ---------- add form ---------- */
 function cats(){return type==="in"?S.catsIn:S.catsOut}
-let giftOpen=false;
+let giftMode=false;
 function methChips(){
   const list=liveMethods().filter(m=>!(type==="in"&&(m.kind==="credit"||m.kind==="standing")));
+  const gifts=list.filter(m=>m.kind==="gift");
   if(!list.some(m=>m.id===selMeth))selMeth="bank";
-  const w=balances(),gifts=list.filter(m=>m.kind==="gift"),sel=meth(selMeth),isGift=!!sel&&sel.kind==="gift";
-  const chip=m=>`<button type="button" class="chip" aria-pressed="${m.id===selMeth}" data-meth="${esc(m.id)}">${esc(m.name)}${m.kind==="gift"?`<small class="num">${money(w[m.id]||0)}</small>`:""}</button>`;
+  const sel=meth(selMeth);if(sel&&sel.kind==="gift")giftMode=true;
+  if(giftMode&&!(sel&&sel.kind==="gift")&&gifts.length)selMeth=gifts[0].id;
+  const chip=m=>`<button type="button" class="chip" aria-pressed="${!giftMode&&m.id===selMeth}" data-meth="${esc(m.id)}">${esc(m.name)}</button>`;
   const main=KINDS.filter(([k])=>k!=="gift").map(([k])=>list.filter(m=>m.kind===k).map(chip).join("")).join("");
-  const gchip=`<button type="button" class="chip" id="giftChip" aria-pressed="${isGift}" aria-expanded="${giftOpen||isGift}">גיפט קארד${isGift?": "+esc(sel.name):""} ▾</button>`;
-  $("giftPick").hidden=!(giftOpen||isGift);
-  $("giftPick").innerHTML=`<span class="flabel" style="margin-top:10px">מאיזה גיפט קארד?</span><div class="chips">${gifts.map(chip).join("")||`<span class="note" style="margin:0">עוד אין גיפט קארדים שמורים.</span>`}<button type="button" class="chip add" id="giftPlus">+ גיפט קארד חדש</button></div>`;
-  return main+gchip;
+  const w=balances();
+  $("giftSel").hidden=!giftMode||type==="atm";
+  $("fGift").hidden=!gifts.length;$("giftNone").hidden=!!gifts.length;
+  $("fGift").innerHTML=gifts.map(g=>`<option value="${esc(g.id)}" ${g.id===selMeth?"selected":""}>${esc(g.name)} – יתרה ${money(w[g.id]||0)}</option>`).join("");
+  return main+`<button type="button" class="chip" id="giftChip" aria-pressed="${giftMode}">גיפט קארד</button>`;
 }
 function renderForm(){
   document.querySelectorAll("#txForm .seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.type===type));
@@ -661,7 +664,7 @@ function fillNoteList(q){
 function openNoteList(all){noteFilterAll=all;fillNoteList(all?"":$("fNote").value.trim());$("noteList").hidden=false;$("fNote").setAttribute("aria-expanded","true");$("noteArrow").classList.add("open")}
 function closeNoteList(){$("noteList").hidden=true;$("fNote").setAttribute("aria-expanded","false");$("noteArrow").classList.remove("open")}
 function rememberNote(n){n=(n||"").trim();if(!n)return;S.notes=[n].concat((S.notes||[]).filter(x=>x!==n)).slice(0,60)}
-function openAdd(t,m){closeNoteList();$("giftNew").hidden=true;giftOpen=false;type=t||"out";selSub=null;selMeth=m||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
+function openAdd(t,m){closeNoteList();giftMode=false;type=t||"out";selSub=null;selMeth=m||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
 
 /* ---------- toast ---------- */
 let tt,undoFn=null;
@@ -944,8 +947,7 @@ document.querySelectorAll("#txForm .seg button").forEach(b=>b.onclick=()=>{type=
 document.querySelectorAll(".tile[data-add]").forEach(b=>b.onclick=()=>openAdd(b.dataset.add));
 document.querySelectorAll(".tile[data-go]").forEach(b=>b.onclick=()=>{inSet=false;GO[b.dataset.go]()});
 document.querySelectorAll(".nav [data-view]").forEach(b=>b.onclick=()=>{if(b.dataset.view==="tx")viewM=periodOf(today());show(b.dataset.view)});
-$("giftPick").onclick=e=>{if(e.target.closest("#giftPlus")){$("giftNew").hidden=!$("giftNew").hidden;if(!$("giftNew").hidden)$("gfN").focus();return}const b=e.target.closest("[data-meth]");if(b){selMeth=b.dataset.meth;renderForm()}};
-$("fMeth").onclick=e=>{if(e.target.closest("#giftChip")){const g=liveMethods("gift"),sel=meth(selMeth);if(sel&&sel.kind==="gift"){giftOpen=false;selMeth="bank";$("giftNew").hidden=true}else{giftOpen=true;if(g.length===1)selMeth=g[0].id;if(!g.length){$("giftNew").hidden=false}}renderForm();return}const b=e.target.closest("[data-meth]");if(!b)return;giftOpen=false;$("giftNew").hidden=true;selMeth=b.dataset.meth;const m=meth(selMeth);
+$("fMeth").onclick=e=>{if(e.target.closest("#giftChip")){giftMode=true;const g=liveMethods("gift");if(g.length&&(meth(selMeth)||{}).kind!=="gift")selMeth=g[0].id;renderForm();return}const b=e.target.closest("[data-meth]");if(!b)return;giftMode=false;selMeth=b.dataset.meth;const m=meth(selMeth);
   if(m&&m.kind==="standing"&&type==="out"&&!$("fFixed").checked){$("fFixed").checked=true;$("fInst").checked=false;$("fixBox").hidden=false;if(!$("fDay").value)$("fDay").value=+$("fDate").value.slice(8)||1}
   renderForm()};
 $("fCats").onclick=e=>{if(e.target.closest("#catPlus")){$("catAdd").hidden=false;$("newCat").focus();return}const b=e.target.closest("[data-cat]");if(b){selCat=b.dataset.cat;selSub=null;$("subAdd").hidden=true;renderForm()}};
@@ -962,12 +964,12 @@ $("noteArrow").onclick=()=>{if($("noteList").hidden)openNoteList(true);else clos
 $("fNote").addEventListener("input",()=>{const q=$("fNote").value.trim();if(q&&noteList().some(n=>n.includes(q)&&n!==q))openNoteList(false);else closeNoteList()});
 $("noteList").onclick=e=>{const b=e.target.closest("[data-note]");if(!b)return;$("fNote").value=b.dataset.note;closeNoteList()};
 $("addDlg").addEventListener("click",e=>{if(!e.target.closest(".combo"))closeNoteList()});
-$("gfAdd").onclick=()=>{const n=$("gfN").value.trim(),bal=parseAmt($("gfB").value||"0");if(!n)return toast("צריך שם לגיפט קארד");if(!(bal>=0))return toast("היתרה לא תקינה");
-  const m={id:"gift_"+uid8(),kind:"gift",name:n,opening:bal};S.methods.push(m);saveS();selMeth=m.id;$("gfN").value="";$("gfB").value="";$("giftNew").hidden=true;renderForm();toast(`${n} נוסף ונבחר`)};
+$("fGift").onchange=()=>{selMeth=$("fGift").value;renderForm()};
 $("addClose").onclick=()=>$("addDlg").close();
 $("txForm").onsubmit=e=>{
   e.preventDefault();const a=parseAmt($("fAmt").value),d=$("fDate").value;
   if(!(a>0))return toast("הכניסי סכום");if(!d)return toast("בחרי תאריך");
+  if(type!=="atm"&&giftMode&&(meth(selMeth)||{}).kind!=="gift")return toast("עוד אין גיפט קארדים – מוסיפים אותם בדף הבית");
   const note=$("fNote").value.trim(),mk=mkOf(d);let msg,cls="";
   if(note){rememberNote(note);saveS()}
   if(type==="atm"){month(mk).tx.push({id:uid8(),type:"atm",amount:a,cat:ATM,date:d,note});saveM(mk);msg=`נרשמה משיכה של ${money(a)} – עברה למזומן`}
