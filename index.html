@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261129220342">
+<meta name="pocket-version" content="20261129220716">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -1161,18 +1161,21 @@ let skipLock=false;try{skipLock=sessionStorage.getItem("pocket-skip-lock")==="1"
 if(LOCK&&!skipLock)showLock();
 /* auto-update: when the app comes back to the screen, load a newer version if one is out */
 const MY_VER=(document.querySelector('meta[name="pocket-version"]')||{}).content||"";
+if(location.search)try{history.replaceState(null,"",location.pathname+location.hash)}catch(e){}
 async function checkUpdate(){
   try{
     const r=await fetch("index.html?u="+Date.now(),{cache:"no-store"});if(!r.ok)return;
     const m=(await r.text()).match(/name="pocket-version"\s+content="([^"]+)"/);if(!m||m[1]===MY_VER)return;
-    let tried="";try{tried=sessionStorage.getItem("pocket-upd")||""}catch(e){}
-    if(tried===m[1]||$("addDlg").open||$("dlg").open)return;
-    try{sessionStorage.setItem("pocket-upd",m[1]);if(!locked)sessionStorage.setItem("pocket-skip-lock","1")}catch(e){}
-    location.reload();
+    if($("addDlg").open||$("dlg").open)return;
+    let tried={};try{tried=JSON.parse(sessionStorage.getItem("pocket-upd")||"{}")}catch(e){}
+    if(tried.v===m[1]&&Date.now()-(tried.t||0)<60000)return;
+    try{sessionStorage.setItem("pocket-upd",JSON.stringify({v:m[1],t:Date.now()}));if(!locked)sessionStorage.setItem("pocket-skip-lock","1")}catch(e){}
+    location.replace(location.pathname+"?v="+encodeURIComponent(m[1])+"&t="+Date.now()+location.hash);
   }catch(e){}
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});
-setInterval(()=>{if(!document.hidden)checkUpdate()},5*60*1000);
+window.addEventListener("focus",checkUpdate);window.addEventListener("pageshow",checkUpdate);window.addEventListener("online",checkUpdate);
+setInterval(()=>{if(!document.hidden)checkUpdate()},2*60*1000);
 setTimeout(checkUpdate,3000);
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 finish("הנתונים נשמרים במכשיר הזה בלבד. מומלץ לגבות מדי פעם בהגדרות ← גיבוי ושחזור.");
