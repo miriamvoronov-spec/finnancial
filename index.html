@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261129220716">
+<meta name="pocket-version" content="20261129220920">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -308,7 +308,7 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
   <label for="fAmt">סכום (₪)</label>
   <input id="fAmt" class="amt" inputmode="decimal" placeholder="0" required>
   <p class="note" id="atmNote" hidden>משיכה יורדת מהעו״ש ונכנסת לארנק המזומן. היא לא נחשבת הוצאה.</p>
-  <div id="methBox"><span class="flabel" id="methLbl">איך שילמת?</span><div class="chips" id="fMeth"></div>
+  <div id="methBox"><span class="flabel" id="methLbl">איך שילמת?</span><div class="chips" id="fMeth"></div><div id="giftPick" hidden></div>
     <div id="giftNew" hidden style="margin-top:8px"><div class="inrow" style="margin:0"><input id="gfN" placeholder="שם הגיפט קארד, למשל BuyMe"><input id="gfB" inputmode="decimal" placeholder="יתרה ₪" style="width:7em;flex:none"></div><div class="drow" style="margin-top:8px"><button type="button" class="pri" id="gfAdd" style="margin:0">הוספת גיפט קארד</button></div></div></div>
   <div id="catBox">
     <span class="flabel">קטגוריה</span><div class="chips" id="fCats"></div>
@@ -600,11 +600,17 @@ function renderTrends(){
 
 /* ---------- add form ---------- */
 function cats(){return type==="in"?S.catsIn:S.catsOut}
+let giftOpen=false;
 function methChips(){
   const list=liveMethods().filter(m=>!(type==="in"&&(m.kind==="credit"||m.kind==="standing")));
   if(!list.some(m=>m.id===selMeth))selMeth="bank";
-  const w=balances();
-  return KINDS.map(([k])=>list.filter(m=>m.kind===k).map(m=>`<button type="button" class="chip" aria-pressed="${m.id===selMeth}" data-meth="${esc(m.id)}">${esc(m.name)}${m.kind==="gift"?`<small class="num">${money(w[m.id]||0)}</small>`:""}</button>`).join("")).join("")+`<button type="button" class="chip add" id="giftPlus">${list.some(m=>m.kind==="gift")?"+ גיפט קארד נוסף":"גיפט קארד +"}</button>`;
+  const w=balances(),gifts=list.filter(m=>m.kind==="gift"),sel=meth(selMeth),isGift=!!sel&&sel.kind==="gift";
+  const chip=m=>`<button type="button" class="chip" aria-pressed="${m.id===selMeth}" data-meth="${esc(m.id)}">${esc(m.name)}${m.kind==="gift"?`<small class="num">${money(w[m.id]||0)}</small>`:""}</button>`;
+  const main=KINDS.filter(([k])=>k!=="gift").map(([k])=>list.filter(m=>m.kind===k).map(chip).join("")).join("");
+  const gchip=`<button type="button" class="chip" id="giftChip" aria-pressed="${isGift}" aria-expanded="${giftOpen||isGift}">גיפט קארד${isGift?": "+esc(sel.name):""} ▾</button>`;
+  $("giftPick").hidden=!(giftOpen||isGift);
+  $("giftPick").innerHTML=`<span class="flabel" style="margin-top:10px">מאיזה גיפט קארד?</span><div class="chips">${gifts.map(chip).join("")||`<span class="note" style="margin:0">עוד אין גיפט קארדים שמורים.</span>`}<button type="button" class="chip add" id="giftPlus">+ גיפט קארד חדש</button></div>`;
+  return main+gchip;
 }
 function renderForm(){
   document.querySelectorAll("#txForm .seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.type===type));
@@ -655,7 +661,7 @@ function fillNoteList(q){
 function openNoteList(all){noteFilterAll=all;fillNoteList(all?"":$("fNote").value.trim());$("noteList").hidden=false;$("fNote").setAttribute("aria-expanded","true");$("noteArrow").classList.add("open")}
 function closeNoteList(){$("noteList").hidden=true;$("fNote").setAttribute("aria-expanded","false");$("noteArrow").classList.remove("open")}
 function rememberNote(n){n=(n||"").trim();if(!n)return;S.notes=[n].concat((S.notes||[]).filter(x=>x!==n)).slice(0,60)}
-function openAdd(t,m){closeNoteList();$("giftNew").hidden=true;type=t||"out";selSub=null;selMeth=m||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
+function openAdd(t,m){closeNoteList();$("giftNew").hidden=true;giftOpen=false;type=t||"out";selSub=null;selMeth=m||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
 
 /* ---------- toast ---------- */
 let tt,undoFn=null;
@@ -938,7 +944,8 @@ document.querySelectorAll("#txForm .seg button").forEach(b=>b.onclick=()=>{type=
 document.querySelectorAll(".tile[data-add]").forEach(b=>b.onclick=()=>openAdd(b.dataset.add));
 document.querySelectorAll(".tile[data-go]").forEach(b=>b.onclick=()=>{inSet=false;GO[b.dataset.go]()});
 document.querySelectorAll(".nav [data-view]").forEach(b=>b.onclick=()=>{if(b.dataset.view==="tx")viewM=periodOf(today());show(b.dataset.view)});
-$("fMeth").onclick=e=>{if(e.target.closest("#giftPlus")){$("giftNew").hidden=!$("giftNew").hidden;if(!$("giftNew").hidden)$("gfN").focus();return}const b=e.target.closest("[data-meth]");if(!b)return;selMeth=b.dataset.meth;const m=meth(selMeth);
+$("giftPick").onclick=e=>{if(e.target.closest("#giftPlus")){$("giftNew").hidden=!$("giftNew").hidden;if(!$("giftNew").hidden)$("gfN").focus();return}const b=e.target.closest("[data-meth]");if(b){selMeth=b.dataset.meth;renderForm()}};
+$("fMeth").onclick=e=>{if(e.target.closest("#giftChip")){const g=liveMethods("gift"),sel=meth(selMeth);if(sel&&sel.kind==="gift"){giftOpen=false;selMeth="bank";$("giftNew").hidden=true}else{giftOpen=true;if(g.length===1)selMeth=g[0].id;if(!g.length){$("giftNew").hidden=false}}renderForm();return}const b=e.target.closest("[data-meth]");if(!b)return;giftOpen=false;$("giftNew").hidden=true;selMeth=b.dataset.meth;const m=meth(selMeth);
   if(m&&m.kind==="standing"&&type==="out"&&!$("fFixed").checked){$("fFixed").checked=true;$("fInst").checked=false;$("fixBox").hidden=false;if(!$("fDay").value)$("fDay").value=+$("fDate").value.slice(8)||1}
   renderForm()};
 $("fCats").onclick=e=>{if(e.target.closest("#catPlus")){$("catAdd").hidden=false;$("newCat").focus();return}const b=e.target.closest("[data-cat]");if(b){selCat=b.dataset.cat;selSub=null;$("subAdd").hidden=true;renderForm()}};
