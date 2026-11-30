@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket – דמו</title>
-<meta name="pocket-version" content="20261130211726">
+<meta name="pocket-version" content="20261130212012">
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#3a4bff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -253,9 +253,7 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
   </section>
   <div id="homeBody" hidden>
     <div class="tiles">
-      <button type="button" class="tile c-sky" data-go="tx">תנועות<small id="tTx">החודש</small></button>
       <button type="button" class="tile c-amber" data-go="budgets">תקציבים<small id="tBud">הגדרת תקציב לכל הוצאה</small></button>
-      <button type="button" class="tile c-violet" data-go="trends">מגמות<small>השוואת חודשים, חצי שנה ושנה</small></button>
       <button type="button" class="tile c-pink" data-go="fixed">קבועים<small id="tFix">הורדות והכנסות קבועות</small></button>
       <button type="button" class="tile c-teal" data-add="atm">כספומט<small>משיכת מזומן</small></button>
       <button type="button" class="tile c-sky" data-go="goals">חיסכון<small id="tGoal">יעדים עם פס התקדמות</small></button>
@@ -529,7 +527,6 @@ function renderHome(){
   fixedOcc(S.fixed.reduce((a,f)=>f.from&&mkOf(f.from)<a?mkOf(f.from):a,mkOf(S.openingDate)),cur).filter(x=>x.date<=t).forEach(x=>rec.push(x));
   rec.sort((a,b)=>b.date.localeCompare(a.date));
   $("recent").innerHTML=rec.length?rec.slice(0,5).map(x=>`<div class="row"><span>${x.type==="atm"?ATM:esc(x.cat)+(x.sub?" · "+esc(x.sub):"")}${x.inst?` <span class="badge inst">${x.inst.k}/${x.inst.n}</span>`:""}<br><small>${esc(dName(x.date))}${x.type!=="atm"&&methodOf(x).id!=="bank"?" · "+esc(methodOf(x).name):""}</small></span><span class="num ${x.type==="in"?"cin":x.type==="out"?"cout":""}">${x.type==="in"?"+":x.type==="out"?"−":"⇄ "}${money(x.amount)}</span></div>`).join(""):`<p class="note">עוד אין תנועות.</p>`;
-  $("tTx").textContent=`${items.length} תנועות מה־${cyc()} לחודש`;
   const nb=Object.keys(S.budgets).length+Object.keys(S.subBudgets).length+(S.totalBudget>0?1:0);
   $("tBud").textContent=nb?(al.length?(al.length===1?"התראה פעילה אחת":`${al.length} התראות פעילות`):`${nb} תקציבים, הכל בסדר`):"הגדרת תקציב לכל הוצאה";
   $("goalCard").hidden=!S.goals.length;
