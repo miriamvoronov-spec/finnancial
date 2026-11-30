@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket – דמו</title>
-<meta name="pocket-version" content="20261130213750">
+<meta name="pocket-version" content="20261130214813">
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#3a4bff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -250,7 +250,7 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
     <input id="openAmt" class="amt" inputmode="decimal" placeholder="0" required>
     <label for="openCash">מזומן בארנק (לא חובה)</label>
     <input id="openCash" class="amt" inputmode="decimal" placeholder="0">
-    <button class="pri" type="submit">שמירה והתחלה</button></form>
+    <button class="pri" type="button" id="setupGo">שמירה והתחלה</button></form>
     <p class="note">כרטיסי אשראי, אפליקציות תשלום וגיפט קארדים מוסיפים אחר כך בהגדרות.</p>
   </section>
   <div id="homeBody" hidden>
@@ -322,7 +322,7 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
   <div id="instWrap" hidden><div class="instBox"><input id="fN" type="number" min="2" max="60" inputmode="numeric" value="3" aria-label="מספר תשלומים"><span id="instInfo" class="note" style="margin:0"></span></div>
   <p class="note">הסכום למעלה הוא המחיר המלא. כל תשלום יירשם באותו יום בחודש, החל מהחודש הזה.</p></div>
   <div id="fixBox" hidden><label for="fDay">בכל חודש, ביום</label><input id="fDay" type="number" min="1" max="31" inputmode="numeric"></div>
-  <button class="pri" type="submit" id="fSubmit">הוספה</button>
+  <button class="pri" type="button" id="fSubmit">הוספה</button>
 </form></dialog>
 
 <dialog id="dlg"><form method="dialog" id="dlgBody"></form></dialog>
@@ -470,7 +470,7 @@ function show(v){
   view=v;
   document.querySelectorAll(".view").forEach(el=>el.hidden=el.id!=="v-"+v);
   document.querySelectorAll(".nav [data-view]").forEach(b=>{if(b.dataset.view===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
-  if(location.hash.slice(1)!==v)try{history.replaceState(null,"","#"+v)}catch(e){location.hash=v}
+  if(location.hash.slice(1)!==v)try{history.replaceState(null,"","#"+v)}catch(e){try{location.hash=v}catch(_){}}
   window.scrollTo({top:0});render();
 }
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(h!==view)show(h)});
@@ -990,6 +990,7 @@ $("noteList").onclick=e=>{const b=e.target.closest("[data-note]");if(!b)return;$
 $("addDlg").addEventListener("click",e=>{if(!e.target.closest(".combo"))closeNoteList()});
 $("fGift").onchange=()=>{selMeth=$("fGift").value;renderForm()};
 $("addClose").onclick=()=>$("addDlg").close();
+$("fSubmit").onclick=e=>$("txForm").onsubmit(e);
 $("txForm").onsubmit=e=>{
   e.preventDefault();const a=parseAmt($("fAmt").value),d=$("fDate").value;
   if(!(a>0))return toast("הכניסי סכום");if(!d)return toast("בחרי תאריך");
@@ -1029,6 +1030,8 @@ $("list").onclick=e=>{const b=e.target.closest(".tx");if(!b)return;const id=b.da
 $("prevM").onclick=()=>{viewM=addM(viewM,-1);renderMonth()};
 $("nextM").onclick=()=>{viewM=addM(viewM,1);renderMonth()};
 $("navAdd").onclick=()=>openAdd("out");$("navSet").onclick=settings;
+$("setupGo").onclick=e=>$("setupForm").onsubmit(e);
+["setupForm","txForm"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.tagName==="INPUT"&&e.target.type!=="checkbox"){e.preventDefault();$(id).onsubmit(e)}}));
 $("setupForm").onsubmit=e=>{e.preventDefault();const a=parseAmt($("openAmt").value);if(!isFinite(a))return toast("הכניסי מספר");
   const c=parseAmt($("openCash").value||"0");
   S={appName:"Pocket",userName:$("userName").value.trim(),opening:a,cashOpening:isFinite(c)?c:0,openingDate:today(),catsIn:DEF_IN.slice(),catsOut:DEF_OUT.slice(),subs:clone(DEF_SUBS),budgets:{},subBudgets:{},fixed:[],methods:clone(DEF_METHODS)};saveS();show("home")};
@@ -1150,7 +1153,8 @@ function showLock(){
     const dots=()=>body.querySelectorAll(".pinDots i").forEach((d,i)=>d.classList.toggle("f",i<v.length));
     body.querySelectorAll("[data-k]").forEach(b=>b.onclick=async()=>{const k=b.dataset.k;if(k==="⌫")v=v.slice(0,-1);else if(v.length<LOCK.len)v+=k;dots();if(v.length===LOCK.len){const ok=await tryIt(v);if(!ok){v="";dots()}}});
   }else if(LOCK.type==="password"){
-    body.innerHTML=`<form id="lkF" class="lkForm"><input type="password" id="lkP" autocomplete="current-password" aria-label="סיסמה"><button>כניסה</button></form>`;
+    body.innerHTML=`<form id="lkF" class="lkForm"><input type="password" id="lkP" autocomplete="current-password" aria-label="סיסמה"><button type="button" id="lkGo">כניסה</button></form>`;
+    body.querySelector("#lkGo").onclick=e=>body.querySelector("#lkF").onsubmit(e);
     body.querySelector("#lkF").onsubmit=async e=>{e.preventDefault();const ok=await tryIt(body.querySelector("#lkP").value);if(!ok)body.querySelector("#lkP").value=""};
   }else body.appendChild(patternPad(s=>tryIt(s)));
   if(LOCK.bio)el.querySelector("#lkBio").onclick=async()=>{try{await bioCheck();unlock()}catch(e){msg.textContent="הזיהוי לא הצליח – אפשר גם עם "+({pin:"הקוד",password:"הסיסמה",pattern:"הדפוס"}[LOCK.type])}};
