@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket – דמו</title>
-<meta name="pocket-version" content="20261130220522">
+<meta name="pocket-version" content="20261130221135">
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#3a4bff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -133,6 +133,21 @@ td.r,th.r{text-align:end}
 .toast.on{opacity:1;pointer-events:auto}.toast button{background:transparent;color:inherit;border-color:currentColor;min-height:36px}
 .toast.over{background:var(--out);color:#fff}.toast.w2{background:var(--w2);color:#fff}.toast.w1{background:var(--w1);color:#14161a}
 [hidden]{display:none!important}
+#fMeth{display:block}
+.combo-btn{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:50px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-weight:700;padding:8px 14px;text-align:start}
+.combo-btn small{color:var(--mut);font-weight:500;margin-inline-start:6px}
+.combo-btn .arr{transition:transform .15s;color:var(--mut)}.combo-btn .arr.open{transform:rotate(180deg)}
+.mpanel{border:1px solid var(--line);border-radius:12px;margin-top:6px;padding:4px 0 8px;max-height:380px;overflow:auto;background:var(--bg);box-shadow:0 10px 24px -14px rgba(0,0,0,.4)}
+.mgrp{font-size:12px;color:var(--mut);padding:10px 14px 2px;font-weight:700}
+.mrow2{display:flex;align-items:center}
+.mopt{flex:1;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:start;border:0;border-radius:0;background:transparent;min-height:46px;padding:6px 14px}
+.mopt small{color:var(--mut)}
+.mopt[aria-pressed=true]{background:var(--violet);color:var(--violetI);font-weight:700}
+.mdel{width:44px;min-height:44px;border:0;background:transparent;color:var(--mut);padding:0;flex:none}
+.mrow2.ask{gap:8px;padding:6px 14px;background:color-mix(in srgb,var(--out) 8%,transparent)}.mrow2.ask span{flex:1;font-size:14px}.mrow2.ask button{min-height:38px;padding:4px 12px}
+.madd{display:block;width:calc(100% - 24px);margin:8px 12px 0;border:1px dashed var(--line);color:var(--acc);background:transparent;font-weight:700}
+.madd-form{padding:8px 12px 0;display:grid;gap:8px}
+
 .cblue{color:light-dark(#1d5fd6,#7fb2ff)}
 .tot .tsum{display:block;font-size:14px;font-weight:700;margin-top:2px}
 .netstrip{display:flex;justify-content:space-between;align-items:center;gap:10px;border-radius:12px;padding:10px 14px;margin:-6px 0 14px;background:var(--soft)}
@@ -640,28 +655,37 @@ function renderTrends(){
 
 /* ---------- add form ---------- */
 function cats(){return type==="in"?S.catsIn:S.catsOut}
-let giftMode=false;
+let giftMode=false,methOpen=false,methAdd=false,methAsk=null;
+const KADD=[["credit","כרטיס אשראי"],["check","פנקס צ׳קים"],["standing","הוראת קבע"],["app","אפליקציית תשלום"],["gift","גיפט קארד"]];
 function methChips(){
   const list=liveMethods().filter(m=>!(type==="in"&&(m.kind==="credit"||m.kind==="standing")));
   const gifts=list.filter(m=>m.kind==="gift");
   if(!list.some(m=>m.id===selMeth))selMeth="bank";
-  const sel=meth(selMeth);if(sel&&sel.kind==="gift")giftMode=true;
-  if(giftMode&&!(sel&&sel.kind==="gift")&&gifts.length)selMeth=gifts[0].id;
-  const chip=m=>`<button type="button" class="chip" aria-pressed="${!giftMode&&m.id===selMeth}" data-meth="${esc(m.id)}">${esc(m.name)}</button>`;
-  const main=KINDS.filter(([k])=>k!=="gift").map(([k])=>list.filter(m=>m.kind===k).map(chip).join("")).join("");
-  const w=balances();
+  const sel=meth(selMeth);giftMode=!!sel&&sel.kind==="gift";
+  const w=balances(),hasBal=m=>m.kind==="cash"||ownWallet(m),bal=m=>m.kind==="cash"?w.cash:(w[m.id]||0);
   $("giftSel").hidden=!giftMode||type==="atm";
   $("fGift").hidden=!gifts.length;$("giftNone").hidden=!!gifts.length;
   $("fGift").innerHTML=gifts.map(g=>`<option value="${esc(g.id)}" ${g.id===selMeth?"selected":""}>${esc(g.name)} – יתרה ${money(w[g.id]||0)}</option>`).join("");
-  return main+`<button type="button" class="chip" id="giftChip" aria-pressed="${giftMode}">גיפט קארד</button>`;
+  const btn=`<button type="button" class="combo-btn" id="methBtn" aria-expanded="${methOpen}"><span>${esc(sel?sel.name:"")}${sel&&hasBal(sel)?` <small class="num">${money(bal(sel))}</small>`:""}</span><span class="arr${methOpen?" open":""}">▾</span></button>`;
+  if(!methOpen)return btn;
+  const row=m=>methAsk===m.id?`<div class="mrow2 ask"><span>למחוק את ${esc(m.name)}?</span><button type="button" class="danger" data-delyes="${esc(m.id)}">מחיקה</button><button type="button" data-delno="1">ביטול</button></div>`
+    :`<div class="mrow2"><button type="button" class="mopt" data-meth="${esc(m.id)}" aria-pressed="${m.id===selMeth}"><span>${esc(m.name)}</span>${hasBal(m)?`<small class="num">${money(bal(m))}</small>`:""}</button>${m.kind==="bank"||m.kind==="cash"?`<span class="mdel"></span>`:`<button type="button" class="mdel" data-del="${esc(m.id)}" aria-label="מחיקת ${esc(m.name)}">✕</button>`}</div>`;
+  const groups=KINDS.map(([k,n])=>{const ms=list.filter(m=>m.kind===k);return ms.length?`<div class="mgrp">${esc(n)}</div>${ms.map(row).join("")}`:""}).join("");
+  const kinds=KADD.filter(([k])=>!(type==="in"&&(k==="credit"||k==="standing")));
+  const add=methAdd?`<div class="madd-form"><select id="maKind" aria-label="סוג">${kinds.map(([k,n])=>`<option value="${k}">${n}</option>`).join("")}</select>
+    <input id="maName" placeholder="שם, למשל: ויזה כאל, BuyMe"><input id="maBal" inputmode="decimal" placeholder="כמה יש בו עכשיו (₪)" hidden>
+    <div class="drow" style="margin-top:8px"><button type="button" class="pri" id="maSave" style="margin:0">הוספה</button><button type="button" id="maCancel">ביטול</button></div></div>`
+    :`<button type="button" class="madd" id="methAddBtn">+ הוספת אמצעי תשלום</button>`;
+  return btn+`<div class="mpanel" role="listbox">${groups}${add}</div>`;
 }
+
 function renderForm(){
   document.querySelectorAll("#txForm .seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.type===type));
   const atm=type==="atm";
   $("catBox").hidden=atm;$("methBox").hidden=atm;$("fixedLbl").hidden=atm;$("atmNote").hidden=!atm;
   if(atm){$("fFixed").checked=false;$("fixBox").hidden=true}
   $("methLbl").textContent=type==="in"?"לאן זה נכנס?":"איך שילמת?";
-  $("fMeth").innerHTML=methChips();
+  $("fMeth").innerHTML=methChips();$("fMeth").className=methOpen?"":"";
   if(!atm){
     const c=cats();if(!c.includes(selCat))selCat=c[0];
     $("fCats").innerHTML=c.map(n=>`<button type="button" class="chip" aria-pressed="${n===selCat}" data-cat="${esc(n)}">${esc(n)}</button>`).join("")+`<button type="button" class="chip add" id="catPlus">+ חדשה</button>`;
@@ -704,7 +728,7 @@ function fillNoteList(q){
 function openNoteList(all){noteFilterAll=all;fillNoteList(all?"":$("fNote").value.trim());$("noteList").hidden=false;$("fNote").setAttribute("aria-expanded","true");$("noteArrow").classList.add("open")}
 function closeNoteList(){$("noteList").hidden=true;$("fNote").setAttribute("aria-expanded","false");$("noteArrow").classList.remove("open")}
 function rememberNote(n){n=(n||"").trim();if(!n)return;S.notes=[n].concat((S.notes||[]).filter(x=>x!==n)).slice(0,60)}
-function openAdd(t,m){closeNoteList();giftMode=false;type=t||"out";selSub=null;selMeth=m||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
+function openAdd(t,m){closeNoteList();giftMode=false;methOpen=false;methAdd=false;methAsk=null;type=t||"out";selSub=null;selMeth=m||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
 
 /* ---------- toast ---------- */
 let tt,undoFn=null;
@@ -987,9 +1011,20 @@ document.querySelectorAll("#txForm .seg button").forEach(b=>b.onclick=()=>{type=
 document.querySelectorAll(".tile[data-add]").forEach(b=>b.onclick=()=>openAdd(b.dataset.add));
 document.querySelectorAll(".tile[data-go]").forEach(b=>b.onclick=()=>{inSet=false;GO[b.dataset.go]()});
 document.querySelectorAll(".nav [data-view]").forEach(b=>b.onclick=()=>{if(b.dataset.view==="tx")viewM=periodOf(today());show(b.dataset.view)});
-$("fMeth").onclick=e=>{if(e.target.closest("#giftChip")){giftMode=true;const g=liveMethods("gift");if(g.length&&(meth(selMeth)||{}).kind!=="gift")selMeth=g[0].id;renderForm();return}const b=e.target.closest("[data-meth]");if(!b)return;giftMode=false;selMeth=b.dataset.meth;const m=meth(selMeth);
+$("fMeth").onclick=e=>{
+  const g=s=>e.target.closest(s);
+  if(g("#methBtn")){methOpen=!methOpen;methAdd=false;methAsk=null;renderForm();return}
+  if(g("#methAddBtn")){methAdd=true;renderForm();setTimeout(()=>$("maName")&&$("maName").focus(),30);return}
+  if(g("#maCancel")){methAdd=false;renderForm();return}
+  if(g("#maSave")){const k=$("maKind").value,n=$("maName").value.trim(),b=parseAmt($("maBal").value||"0");if(!n)return toast("צריך שם");
+    const m={id:k+"_"+uid8(),kind:k,name:n};if(k==="app"||k==="gift")m.opening=isFinite(b)?b:0;S.methods.push(m);saveS();selMeth=m.id;methAdd=false;methOpen=false;renderForm();toast(`${n} נוסף ונבחר`);return}
+  const d=g("[data-del]");if(d){methAsk=d.dataset.del;renderForm();return}
+  if(g("[data-delno]")){methAsk=null;renderForm();return}
+  const y=g("[data-delyes]");if(y){const m=meth(y.dataset.delyes);m.hidden=true;if(selMeth===m.id)selMeth="bank";methAsk=null;saveS();renderForm();render();toast(`${m.name} נמחק מהרשימה`,()=>{delete m.hidden;saveS();renderForm();render()});return}
+  const b=g("[data-meth]");if(!b)return;selMeth=b.dataset.meth;methOpen=false;const m=meth(selMeth);
   if(m&&m.kind==="standing"&&type==="out"&&!$("fFixed").checked){$("fFixed").checked=true;$("fInst").checked=false;$("fixBox").hidden=false;if(!$("fDay").value)$("fDay").value=+$("fDate").value.slice(8)||1}
   renderForm()};
+$("fMeth").addEventListener("change",e=>{if(e.target.id==="maKind")$("maBal").hidden=!["app","gift"].includes(e.target.value)});
 $("fCats").onclick=e=>{if(e.target.closest("#catPlus")){$("catAdd").hidden=false;$("newCat").focus();return}const b=e.target.closest("[data-cat]");if(b){selCat=b.dataset.cat;selSub=null;$("subAdd").hidden=true;renderForm()}};
 $("fSubs").onclick=e=>{if(e.target.closest("#subPlus")){$("subAdd").hidden=false;$("newSub").focus();return}const b=e.target.closest("[data-sub]");if(b){selSub=selSub===b.dataset.sub?null:b.dataset.sub;renderForm()}};
 $("addCat").onclick=()=>{const v=$("newCat").value.trim();if(!v)return;const k=type==="in"?"catsIn":"catsOut";if(!S[k].includes(v)){S[k].push(v);saveS()}selCat=v;selSub=null;$("newCat").value="";$("catAdd").hidden=true;renderForm()};
@@ -1010,7 +1045,7 @@ $("fSubmit").onclick=e=>$("txForm").onsubmit(e);
 $("txForm").onsubmit=e=>{
   e.preventDefault();const a=parseAmt($("fAmt").value),d=$("fDate").value;
   if(!(a>0))return toast("הכניסי סכום");if(!d)return toast("בחרי תאריך");
-  if(type!=="atm"&&giftMode&&(meth(selMeth)||{}).kind!=="gift")return toast("עוד אין גיפט קארדים – מוסיפים אותם בדף הבית");
+  
   const note=$("fNote").value.trim(),mk=mkOf(d);let msg,cls="";
   if(note){rememberNote(note);saveS()}
   if(type==="atm"){month(mk).tx.push({id:uid8(),type:"atm",amount:a,cat:ATM,date:d,note});saveM(mk);msg=`נרשמה משיכה של ${money(a)} – עברה למזומן`}
