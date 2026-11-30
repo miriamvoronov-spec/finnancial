@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261130231214">
+<meta name="pocket-version" content="20261130233616">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -171,8 +171,8 @@ td.r,th.r{text-align:end}
 .tile-mid{grid-column:1/-1;justify-self:center;width:calc(50% - 5px)}
 :root{--peach:light-dark(#ffe9dc,#3a2216);--peachI:light-dark(#b3501d,#ffb38a)}.c-peach{background:var(--peach);color:var(--peachI)}
 .combo{position:relative}.combo input{padding-inline-end:50px}
-#noteArrow{position:absolute;inset-inline-end:4px;top:4px;width:42px;height:36px;min-height:36px;padding:0;border:0;border-radius:8px;background:var(--soft);color:var(--ink);font-size:18px;transition:transform .15s}
-#noteArrow.open{transform:rotate(180deg)}
+#noteArrow,#purArrow{position:absolute;inset-inline-end:4px;top:4px;width:42px;height:36px;min-height:36px;padding:0;border:0;border-radius:8px;background:var(--soft);color:var(--ink);font-size:18px;transition:transform .15s}
+#purArrow.open,#noteArrow.open{transform:rotate(180deg)}
 .combo-list{position:absolute;inset-inline:0;top:calc(100% + 4px);background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 24px -10px rgba(0,0,0,.35);max-height:240px;overflow:auto;z-index:6}
 .combo-list button{display:block;width:100%;text-align:start;border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:46px;background:transparent;padding:8px 14px}
 .combo-list .nrow{display:flex;align-items:center;border-bottom:1px solid var(--line)}.combo-list .nrow:last-child{border-bottom:0}
@@ -354,8 +354,9 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
     <p class="note" id="budNote"></p>
   </div>
   <div id="giftSel" hidden><label for="fGift">מאיזה גיפט קארד?</label><select id="fGift"></select><p class="note" id="giftNone" hidden>עוד אין גיפט קארדים. מוסיפים אותם בדף הבית, בכרטיס "גיפט קארדים".</p></div>
-  <label for="fNote">הערה (לא חובה)</label>
+  <label for="fNote" id="noteLbl">הערה (לא חובה)</label>
   <div class="combo"><input id="fNote" autocomplete="off" placeholder="כתבי או בחרי מהרשימה" role="combobox" aria-controls="noteList" aria-expanded="false"><button type="button" id="noteArrow" aria-label="פתיחת רשימת ההערות השמורות">▾</button><div class="combo-list" id="noteList" role="listbox" hidden></div></div><datalist id="noteDL"></datalist>
+  <div id="purBox" hidden><label for="fPur">פירוט (לא חובה)</label><div class="combo"><input id="fPur" autocomplete="off" placeholder="למשל: מתנה ליום הולדת – כתבי או בחרי" role="combobox" aria-controls="purList" aria-expanded="false"><button type="button" id="purArrow" aria-label="פתיחת רשימת הפירוטים השמורים">▾</button><div class="combo-list" id="purList" role="listbox" hidden></div></div><datalist id="purDL"></datalist></div>
   <label class="check" id="fixedLbl" style="margin-top:16px"><input type="checkbox" id="fFixed"> חוזר כל חודש (הורדה / הכנסה קבועה)</label>
   <label class="check" id="instLbl" style="margin-top:12px"><input type="checkbox" id="fInst"> בתשלומים</label>
   <div id="instWrap" hidden><div class="instBox"><input id="fN" type="number" min="2" max="60" inputmode="numeric" value="3" aria-label="מספר תשלומים"><span id="instInfo" class="note" style="margin:0"></span></div>
@@ -440,7 +441,7 @@ function fixedOcc(fromMk,toMk){
       if(mk<mkOf(f.from)||(f.until&&date>f.until))continue;
       const ov=(M[mk]&&M[mk].ov&&M[mk].ov[f.id])||{};
       if(ov.skip)continue;
-      out.push({id:"f:"+f.id+":"+mk,fixedId:f.id,mk,type:f.type,method:f.method||(f.acct==="cash"?"cash":"bank"),amount:ov.amount??f.amount,cat:f.cat,sub:f.sub||"",date,note:f.name||"",fixed:true});
+      out.push({id:"f:"+f.id+":"+mk,fixedId:f.id,mk,type:f.type,method:f.method||(f.acct==="cash"?"cash":"bank"),amount:ov.amount??f.amount,cat:f.cat,sub:f.sub||"",date,note:f.name||"",what:f.what||"",fixed:true});
     }
   }
   return out;
@@ -602,7 +603,7 @@ let RB={};
 function rbLabel(x){const r=RB[x.id];if(!r)return"";const name=r.k==="bank"?"":r.k==="cash"?"מזומן ":((meth(r.k)||{}).name||"")+" ";return`<span class="rb">${name?esc(name.trim())+": ":""}<span class="num">${money(r.v)}</span></span>`}
 function txRow(x,t){
   const fut=x.date>t,m=x.type==="atm"?null:methodOf(x);
-  return `<button type="button" class="tx ${x.type}${fut?" future":""}" data-id="${esc(x.id)}" data-mk="${esc(x.mk||mkOf(x.date))}"><span class="s"></span><span><span class="t">${x.type==="atm"?ATM:esc(x.cat)+(x.sub?` · ${esc(x.sub)}`:"")}</span>${x.fixed?`<span class="badge fx">קבוע</span>`:""}${x.inst?`<span class="badge inst">תשלום ${x.inst.k}/${x.inst.n}</span>`:""}${fut?`<span class="badge">צפוי</span>`:""}<br><span class="n">${m&&m.id!=="bank"?esc(m.name)+(x.note?" · ":""):""}${esc(x.note)}</span></span><span class="amc"><span class="a num">${x.type==="in"?"+":x.type==="atm"?"⇄ ":"−"}${money(x.amount)}</span>${rbLabel(x)}</span></button>`;
+  return `<button type="button" class="tx ${x.type}${fut?" future":""}" data-id="${esc(x.id)}" data-mk="${esc(x.mk||mkOf(x.date))}"><span class="s"></span><span><span class="t">${x.type==="atm"?ATM:esc(x.cat)+(x.sub?` · ${esc(x.sub)}`:"")}</span>${x.fixed?`<span class="badge fx">קבוע</span>`:""}${x.inst?`<span class="badge inst">תשלום ${x.inst.k}/${x.inst.n}</span>`:""}${fut?`<span class="badge">צפוי</span>`:""}<br><span class="n">${[m&&m.id!=="bank"?m.name:"",x.note,x.what].filter(Boolean).map(esc).join(" · ")}</span></span><span class="amc"><span class="a num">${x.type==="in"?"+":x.type==="atm"?"⇄ ":"−"}${money(x.amount)}</span>${rbLabel(x)}</span></button>`;
 }
 function renderSearch(){
   RB=runningBalances();
@@ -611,7 +612,7 @@ function renderSearch(){
   const t=today(),all=[];
   for(const k in M)for(const x of M[k].tx||[])all.push({...x});
   const months=Object.keys(M).sort();if(months.length)fixedOcc(months[0]<mkOf(S.openingDate)?months[0]:mkOf(S.openingDate),addM(mkOf(t),1)).forEach(x=>all.push(x));
-  const hit=all.filter(x=>[x.cat,x.sub,x.note,x.type==="atm"?ATM:methodOf(x).name,String(x.amount),x.date].join(" ").toLowerCase().includes(qq)).sort((a,b)=>b.date.localeCompare(a.date));
+  const hit=all.filter(x=>[x.cat,x.sub,x.note,x.what,x.type==="atm"?ATM:methodOf(x).name,String(x.amount),x.date].join(" ").toLowerCase().includes(qq)).sort((a,b)=>b.date.localeCompare(a.date));
   const sumOut=hit.filter(x=>x.type==="out").reduce((a,x)=>a+x.amount,0),sumIn=hit.filter(x=>x.type==="in").reduce((a,x)=>a+x.amount,0);
   let last="",h=`<p class="note" style="margin-bottom:6px">${hit.length} תוצאות${sumOut?` · הוצאות <span class="num">${money(sumOut)}</span>`:""}${sumIn?` · הכנסות <span class="num">${money(sumIn)}</span>`:""}</p>`;
   for(const x of hit.slice(0,300)){const mk=mkOf(x.date);if(mk!==last){h+=`<div class="day">${esc(mName(mk))}</div>`;last=mk}h+=txRow(x,t)}
@@ -776,6 +777,8 @@ function renderForm(){
     $("budNote").textContent=notes.length?"תקציב החודש – "+notes.join(" | "):"";
   }
   renderNoteChips();
+  {const o=type==="out";$("noteLbl").textContent=o?"שם העסק (לא חובה)":"הערה (לא חובה)";$("fNote").placeholder=o?"למשל: רמי לוי – כתבי או בחרי מהרשימה":"כתבי או בחרי מהרשימה";$("purBox").hidden=!o;
+   if(o){$("purDL").innerHTML=purList().slice(0,50).map(n=>`<option value="${esc(n)}"></option>`).join("");if(!$("purList").hidden)fillPurList(purAll?"":$("fPur").value.trim())}else closePurList()}
   const fx=$("fFixed").checked;
   $("instLbl").hidden=atm||type!=="out"||fx;if($("instLbl").hidden)$("fInst").checked=false;
   $("fixedLbl").hidden=atm||$("fInst").checked;
@@ -805,8 +808,20 @@ function fillNoteList(q){
 }
 function openNoteList(all){noteFilterAll=all;fillNoteList(all?"":$("fNote").value.trim());$("noteList").hidden=false;$("fNote").setAttribute("aria-expanded","true");$("noteArrow").classList.add("open")}
 function closeNoteList(){$("noteList").hidden=true;$("fNote").setAttribute("aria-expanded","false");$("noteArrow").classList.remove("open")}
+function purList(){
+  const info={};const touch=(n,d)=>{n=(n||"").trim();if(!n)return;const o=info[n]||(info[n]={n,last:""});if(d>o.last)o.last=d};
+  for(const k in M)for(const x of M[k].tx||[])touch(x.what,x.date);for(const f of S.fixed)touch(f.what,f.from||"");
+  (S.purs||[]).forEach((n,i)=>{touch(n,"");info[n]&&(info[n].rank=i)});const hid=S.purHide||[];
+  return Object.values(info).filter(o=>!hid.includes(o.n)).sort((a,b)=>(a.rank??999)-(b.rank??999)||b.last.localeCompare(a.last)).map(o=>o.n)}
+let purAll=false,purEdit=null,purShown=[];
+function fillPurList(q){const show=purShown=purList().filter(n=>!q||n.includes(q));
+  $("purList").innerHTML=show.length?show.map((n,i)=>purEdit===n?`<div class="nrow nedit"><input id="peVal" value="${esc(n)}" aria-label="עריכת פירוט"><button type="button" class="nbtn ok" data-psave="${i}">שמירה</button><button type="button" class="nbtn" data-pcancel="1">ביטול</button></div>`
+    :`<div class="nrow"><button type="button" role="option" data-pur="${esc(n)}">${esc(n)}</button><button type="button" class="nbtn" data-pedit="${i}" aria-label="עריכת ${esc(n)}">✎</button><button type="button" class="nbtn" data-pdel="${i}" aria-label="מחיקת ${esc(n)}">✕</button></div>`).join(""):`<p class="note" style="padding:10px 12px;margin:0">${q?"אין פירוט שמור כזה – הוא יישמר כשתוסיפי":"עוד אין פירוטים שמורים. כל פירוט שתכתבי יישמר כאן."}</p>`}
+function openPurList(all){purAll=all;fillPurList(all?"":$("fPur").value.trim());$("purList").hidden=false;$("fPur").setAttribute("aria-expanded","true");$("purArrow").classList.add("open")}
+function closePurList(){$("purList").hidden=true;$("fPur").setAttribute("aria-expanded","false");$("purArrow").classList.remove("open")}
+function rememberPur(n){n=(n||"").trim();if(!n)return;if(S.purHide)S.purHide=S.purHide.filter(x=>x!==n);S.purs=[n].concat((S.purs||[]).filter(x=>x!==n)).slice(0,60)}
 function rememberNote(n){n=(n||"").trim();if(!n)return;if(S.noteHide)S.noteHide=S.noteHide.filter(x=>x!==n);S.notes=[n].concat((S.notes||[]).filter(x=>x!==n)).slice(0,60)}
-function openAdd(t,m){closeNoteList();giftMode=false;methOpen=false;methAdd=false;methAsk=null;catOpen=false;catAddM=false;catAsk=null;oAsk=null;subOpen=false;subAddM=false;edKey=null;noteEdit=null;type=t||"out";selSub=null;selMeth=m||((t||"out")==="out"&&(liveMethods("credit")[0]||{}).id)||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
+function openAdd(t,m){closeNoteList();closePurList();purEdit=null;giftMode=false;methOpen=false;methAdd=false;methAsk=null;catOpen=false;catAddM=false;catAsk=null;oAsk=null;subOpen=false;subAddM=false;edKey=null;noteEdit=null;type=t||"out";selSub=null;selMeth=m||((t||"out")==="out"&&(liveMethods("credit")[0]||{}).id)||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fPur").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
 
 /* ---------- toast ---------- */
 let tt,undoFn=null;
@@ -834,17 +849,19 @@ function editTx(mk,id){
   <label>סכום</label><input id="eA" class="amt" inputmode="decimal" value="${t.amount}">
   <div ${atm?"hidden":""}><label>אמצעי תשלום</label><select id="eW">${methOptions(methodOf(t).id)}</select>
   <label>קטגוריה</label><select id="eC">${catOptions(atm?"out":t.type,t.cat)}</select>
-  <label>סוג</label><select id="eU">${subOptions(t.cat,t.sub)}</select></div>
+  <label>תת־קטגוריה</label><select id="eU">${subOptions(t.cat,t.sub)}</select></div>
   <label>תאריך</label><input id="eD" type="date" value="${esc(t.date)}">
-  <label>הערה</label><input id="eN" list="noteDL" autocomplete="off" value="${esc(t.note)}">
+  <label id="eNL">${t.type==="out"?"שם העסק":"הערה"}</label><input id="eN" list="noteDL" autocomplete="off" value="${esc(t.note)}">
+  <div id="eWB" ${t.type==="out"?"":"hidden"}><label>פירוט</label><input id="eWh" list="purDL" autocomplete="off" value="${esc(t.what||"")}"></div>
   <div class="drow"><button type="button" class="pri" id="eS" style="margin:0">שמירה</button><button type="button" class="danger" id="eX">מחיקה</button></div>${t.inst?`<p class="note">תשלום ${t.inst.k} מתוך ${t.inst.n} · מחיר מלא ${money(t.inst.total)}</p><div class="drow"><button type="button" class="danger" id="eXA">מחיקת כל ${t.inst.n} התשלומים</button></div>`:""}`,el=>{
     if(t.inst)pick(el,"#eXA").onclick=()=>{const g=t.inst.g,saved={};for(const k in M){const b=M[k].tx.length;const keep=M[k].tx.filter(x=>!(x.inst&&x.inst.g===g));if(keep.length!==b){saved[k]=M[k].tx;M[k].tx=keep;saveM(k)}}close();render();toast("כל התשלומים נמחקו",()=>{for(const k in saved){M[k].tx=saved[k];saveM(k)}render()})};
-    pick(el,"#eT").onchange=e=>{pick(el,"#eC").innerHTML=catOptions(e.target.value,t.cat);pick(el,"#eU").innerHTML=subOptions(pick(el,"#eC").value)};
+    pick(el,"#eT").onchange=e=>{const o=e.target.value==="out";pick(el,"#eWB").hidden=!o;pick(el,"#eNL").textContent=o?"שם העסק":"הערה";pick(el,"#eC").innerHTML=catOptions(e.target.value,t.cat);pick(el,"#eU").innerHTML=subOptions(pick(el,"#eC").value)};
     pick(el,"#eC").onchange=e=>pick(el,"#eU").innerHTML=subOptions(e.target.value);
     pick(el,"#eS").onclick=()=>{
       const a=parseAmt(pick(el,"#eA").value),d=pick(el,"#eD").value;if(!(a>0)||!d)return toast("צריך סכום ותאריך");
       const note=pick(el,"#eN").value.trim();if(note){rememberNote(note);saveS()}
       const nt=atm?{...t,amount:a,date:d,note}:{...t,type:pick(el,"#eT").value,method:pick(el,"#eW").value,amount:a,cat:pick(el,"#eC").value,sub:pick(el,"#eU").value,date:d,note};
+      if(!atm){const w=pick(el,"#eWh").value.trim();if(nt.type==="out"&&w){nt.what=w;rememberPur(w);saveS()}else delete nt.what}
       delete nt.acct;
       month(mk).tx=month(mk).tx.filter(x=>x.id!==id);const nm=mkOf(d);month(nm).tx.push(nt);
       saveM(mk);if(nm!==mk)saveM(nm);close();render();toast("נשמר");
@@ -1157,7 +1174,16 @@ $("noteList").onclick=e=>{e.stopPropagation();const g=s=>e.target.closest(s),re=
   if(b=g("[data-ndel]")){const o=noteShown[+b.dataset.ndel];S.noteHide=S.noteHide||[];if(!S.noteHide.includes(o))S.noteHide.push(o);saveS();re();toast(`"${o}" נמחקה מהרשימה`,()=>{S.noteHide=S.noteHide.filter(x=>x!==o);saveS();re()});return}
   b=g("[data-note]");if(!b)return;$("fNote").value=b.dataset.note;closeNoteList()};
 $("noteList").addEventListener("keydown",e=>{if(e.target.id==="neVal"&&e.key==="Enter"){e.preventDefault();e.stopPropagation();const s=$("noteList").querySelector("[data-nsave]");s&&s.click()}});
-$("addDlg").addEventListener("click",e=>{if(!e.target.closest(".combo"))closeNoteList()});
+$("addDlg").addEventListener("click",e=>{const c=e.target.closest(".combo");if(!c||!c.contains($("fNote")))closeNoteList();if(!c||!c.contains($("fPur")))closePurList()});
+$("purArrow").onclick=()=>{if($("purList").hidden)openPurList(true);else closePurList()};
+$("fPur").addEventListener("input",()=>{const q=$("fPur").value.trim();if(q&&purList().some(n=>n.includes(q)&&n!==q))openPurList(false);else closePurList()});
+$("purList").onclick=e=>{e.stopPropagation();const g=s=>e.target.closest(s),re=()=>fillPurList(purAll?"":$("fPur").value.trim());let b;
+  if(b=g("[data-pedit]")){purEdit=purShown[+b.dataset.pedit];re();setTimeout(()=>{const i=$("peVal");if(i){i.focus();i.select()}},20);return}
+  if(g("[data-pcancel]")){purEdit=null;re();return}
+  if(b=g("[data-psave]")){const o=purShown[+b.dataset.psave],v=$("peVal").value.trim();purEdit=null;if(v&&v!==o){S.purHide=(S.purHide||[]).filter(x=>x!==v);if(!S.purHide.includes(o))S.purHide.push(o);S.purs=(S.purs||[]).map(x=>x===o?v:x);if(!S.purs.includes(v))S.purs.unshift(v);if($("fPur").value.trim()===o)$("fPur").value=v;saveS();toast("הפירוט עודכן")}re();return}
+  if(b=g("[data-pdel]")){const o=purShown[+b.dataset.pdel];S.purHide=S.purHide||[];if(!S.purHide.includes(o))S.purHide.push(o);saveS();re();toast(`"${o}" נמחק מהרשימה`,()=>{S.purHide=S.purHide.filter(x=>x!==o);saveS();re()});return}
+  b=g("[data-pur]");if(!b)return;$("fPur").value=b.dataset.pur;closePurList()};
+$("purList").addEventListener("keydown",e=>{if(e.target.id==="peVal"&&e.key==="Enter"){e.preventDefault();e.stopPropagation();const s=$("purList").querySelector("[data-psave]");s&&s.click()}});
 $("fGift").onchange=()=>{selMeth=$("fGift").value;renderForm()};
 $("addClose").onclick=()=>$("addDlg").close();
 $("fSubmit").onclick=e=>$("txForm").onsubmit(e);
@@ -1165,25 +1191,25 @@ $("txForm").onsubmit=e=>{
   e.preventDefault();const a=parseAmt($("fAmt").value),d=$("fDate").value;
   if(!(a>0))return toast("הכניסי סכום");if(!d)return toast("בחרי תאריך");
   
-  const note=$("fNote").value.trim(),mk=mkOf(d);let msg,cls="";
-  if(note){rememberNote(note);saveS()}
+  const note=$("fNote").value.trim(),mk=mkOf(d),W=type==="out"&&$("fPur").value.trim()?{what:$("fPur").value.trim()}:{};let msg,cls="";
+  if(note){rememberNote(note);saveS()}if(W.what){rememberPur(W.what);saveS()}
   if(type==="atm"){month(mk).tx.push({id:uid8(),type:"atm",amount:a,cat:ATM,date:d,note});saveM(mk);msg=`נרשמה משיכה של ${money(a)} – עברה למזומן`}
   else if($("fFixed").checked){
     const day=Math.min(31,Math.max(1,parseInt($("fDay").value)||+d.slice(8)));
-    S.fixed.push({id:uid8(),type,method:selMeth,amount:a,cat:selCat,sub:selSub||"",day,name:note||selSub||"",from:d});saveS();
+    S.fixed.push({id:uid8(),type,method:selMeth,amount:a,cat:selCat,sub:selSub||"",day,name:note||selSub||"",from:d,...W});saveS();
     msg=`נוסף ${type==="in"?"כהכנסה קבועה":"כהורדה קבועה"} – בכל ${day} לחודש`;
   }else if($("fInst").checked&&(parseInt($("fN").value)||0)>1){
     const n=Math.min(60,parseInt($("fN").value)),g=uid8(),base=Math.floor(a/n*100)/100,first=Math.round((a-base*(n-1))*100)/100;
     const[y0,m0,d0]=d.split("-").map(Number),touched=new Set();
     for(let k=0;k<n;k++){const km=addM(mk,k),[yy,mm]=km.split("-").map(Number),dd=`${km}-${pad(Math.min(d0,dim(yy,mm)))}`;
-      month(km).tx.push({id:uid8(),type,method:selMeth,amount:k?base:first,cat:selCat,sub:selSub||"",date:dd,note,inst:{g,k:k+1,n,total:a}});touched.add(km)}
+      month(km).tx.push({id:uid8(),type,method:selMeth,amount:k?base:first,cat:selCat,sub:selSub||"",date:dd,note,...W,inst:{g,k:k+1,n,total:a}});touched.add(km)}
     touched.forEach(saveM);
     msg=`נרשמו ${n} תשלומים של ${money(base)} – עד ${mName(addM(mk,n-1))}`;
   }else{
     const rank={ok:0,w1:1,w2:2,over:3};
     const rel=x=>x.total||x.cat===selCat&&(!x.sub||x.sub===selSub);
     const pk=periodOf(d);const before=type==="out"?budgetChecks(pk).filter(rel).map(x=>({k:x.name,l:lvl(x.r)})):[];
-    month(mk).tx.push({id:uid8(),type,method:selMeth,amount:a,cat:selCat,sub:selSub||"",date:d,note});saveM(mk);
+    month(mk).tx.push({id:uid8(),type,method:selMeth,amount:a,cat:selCat,sub:selSub||"",date:d,note,...W});saveM(mk);
     msg=`${type==="in"?"נוספה הכנסה":"נוספה הוצאה"} של ${money(a)}`;
     if(type==="out"){
       const hit=budgetChecks(pk).filter(x=>rel(x)&&x.r>=.8).sort((a,b)=>b.r-a.r);
