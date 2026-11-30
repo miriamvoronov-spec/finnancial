@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket – דמו</title>
-<meta name="pocket-version" content="20261130214813">
+<meta name="pocket-version" content="20261130215548">
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#3a4bff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -133,6 +133,16 @@ td.r,th.r{text-align:end}
 .toast.on{opacity:1;pointer-events:auto}.toast button{background:transparent;color:inherit;border-color:currentColor;min-height:36px}
 .toast.over{background:var(--out);color:#fff}.toast.w2{background:var(--w2);color:#fff}.toast.w1{background:var(--w1);color:#14161a}
 [hidden]{display:none!important}
+.cblue{color:light-dark(#1d5fd6,#7fb2ff)}
+.tot .tsum{display:block;font-size:14px;font-weight:700;margin-top:2px}
+.netstrip{display:flex;justify-content:space-between;align-items:center;gap:10px;border-radius:12px;padding:10px 14px;margin:-6px 0 14px;font-weight:700}
+.netstrip b{font-family:Fredoka,Heebo,sans-serif;font-size:19px}
+.netstrip.pos{background:color-mix(in srgb,var(--in) 14%,transparent);color:var(--in)}
+.netstrip.neg{background:color-mix(in srgb,var(--out) 14%,transparent);color:var(--out)}
+.qmark{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:light-dark(#1d5fd6,#7fb2ff);color:var(--bg);font-size:14px;font-weight:800;margin-inline-end:8px}
+#catBars .bar i{background:light-dark(#3b7bf0,#6aa3ff)!important}
+#catBars .bar{display:flex;justify-content:flex-start}
+
 .tile-mid{grid-column:1/-1;justify-self:center;width:calc(50% - 5px)}
 :root{--peach:light-dark(#ffe9dc,#3a2216);--peachI:light-dark(#b3501d,#ffb38a)}.c-peach{background:var(--peach);color:var(--peachI)}
 .combo{position:relative}.combo input{padding-inline-end:50px}
@@ -276,7 +286,8 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
   <div class="search"><span aria-hidden="true">⌕</span><input id="q" type="search" placeholder="חיפוש: קטגוריה, הערה, סכום, אמצעי תשלום" aria-label="חיפוש תנועות"></div>
   <div id="monthWrap"><div class="mhead"><button type="button" id="prevM" aria-label="חודש קודם">›</button><h2 id="monthH">—</h2><button type="button" id="nextM" aria-label="חודש הבא">‹</button></div>
   <div class="tot" id="tot"></div>
-  <details class="cats" id="catWrap"><summary>לאן הלך הכסף</summary><div id="catBars" style="padding-bottom:10px"></div></details>
+  <div class="netstrip" id="netStrip"></div>
+  <details class="cats" id="catWrap"><summary><span class="qmark" aria-hidden="true">?</span>לאן הלך הכסף?</summary><div id="catBars" style="padding-bottom:10px"></div></details>
   <div id="list"></div></div>
   <div id="results" hidden></div>
 </div>
@@ -578,7 +589,12 @@ function renderMonth(){
   const mk=viewM,items=monthItems(mk),t=today();
   $("monthH").textContent=pName(mk);
   const inc=sumT(items,"in"),exp=sumT(items,"out");
-  $("tot").innerHTML=`<div><small>הכנסות</small><strong class="num cin">${money(inc)}</strong></div><div><small>הוצאות</small><strong class="num cout">${money(exp)}</strong></div><div><small>מאזן</small><strong class="num ${inc-exp<0?"cout":"cin"}">${money(inc-exp)}</strong></div>`;
+  const nOut=items.filter(x=>x.type==="out").length,nIn=items.filter(x=>x.type==="in").length,net=inc-exp;
+  $("tot").innerHTML=`<div><small>תנועות</small><strong class="num cblue">${items.length}</strong></div>
+  <div><small>הוצאות</small><strong class="num cout">${nOut}</strong><span class="tsum num cout">${money(exp)}</span></div>
+  <div><small>הכנסות</small><strong class="num cin">${nIn}</strong><span class="tsum num cin">${money(inc)}</span></div>`;
+  $("netStrip").className="netstrip "+(net<0?"neg":"pos");
+  $("netStrip").innerHTML=`<span>מאזן התקופה</span><b class="num">${net>0?"+":""}${money(net)}</b>`;
   const by={};items.filter(x=>x.type==="out").forEach(x=>by[x.cat]=(by[x.cat]||0)+x.amount);
   for(const c in S.budgets)if(S.budgets[c]>0&&!(c in by))by[c]=0;
   const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]),max=Math.max(1,...rows.map(r=>r[1]));
