@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket – דמו</title>
-<meta name="pocket-version" content="20261130213149">
+<meta name="pocket-version" content="20261130213750">
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#3a4bff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -134,6 +134,7 @@ td.r,th.r{text-align:end}
 .toast.over{background:var(--out);color:#fff}.toast.w2{background:var(--w2);color:#fff}.toast.w1{background:var(--w1);color:#14161a}
 [hidden]{display:none!important}
 .tile-mid{grid-column:1/-1;justify-self:center;width:calc(50% - 5px)}
+:root{--peach:light-dark(#ffe9dc,#3a2216);--peachI:light-dark(#b3501d,#ffb38a)}.c-peach{background:var(--peach);color:var(--peachI)}
 .combo{position:relative}.combo input{padding-inline-end:50px}
 #noteArrow{position:absolute;inset-inline-end:4px;top:4px;width:42px;height:36px;min-height:36px;padding:0;border:0;border-radius:8px;background:var(--soft);color:var(--ink);font-size:18px;transition:transform .15s}
 #noteArrow.open{transform:rotate(180deg)}
@@ -257,7 +258,7 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
       <button type="button" class="tile c-teal" data-go="wallets">יתרות<small id="tWal">מזומן, ביט, פייבוקס, פייפאל וגיפט קארדים</small></button>
       <button type="button" class="tile c-pink" data-go="debts">חובות<small id="tDebt">מי חייב לי ולמי אני חייבת</small></button>
       <button type="button" class="tile c-violet" data-go="budgets">תקציבים<small id="tBud">הגדרת תקציב לכל הוצאה</small></button>
-      <button type="button" class="tile c-pink" data-go="goals">חיסכון<small id="tGoal">יעדים עם פס התקדמות</small></button>
+      <button type="button" class="tile c-peach" data-go="goals">חיסכון<small id="tGoal">יעדים עם פס התקדמות</small></button>
       <button type="button" class="tile c-sky tile-mid" data-go="fixed">קבועים<small id="tFix">הורדות והכנסות קבועות</small></button>
     </div>
     <section class="card" id="goalCard" hidden><div class="chead"><h3>יעדי חיסכון</h3><button type="button" class="link" data-go="goals">ניהול</button></div><div id="goalList"></div></section>
