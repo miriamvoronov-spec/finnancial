@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261129221300">
+<meta name="pocket-version" content="20261130210554">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -262,6 +262,7 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
       <button type="button" class="tile c-teal" data-add="atm">כספומט<small>משיכת מזומן</small></button>
       <button type="button" class="tile c-sky" data-go="goals">חיסכון<small id="tGoal">יעדים עם פס התקדמות</small></button>
       <button type="button" class="tile c-amber" data-go="debts">חובות<small id="tDebt">מי חייב לי ולמי אני חייבת</small></button>
+      <button type="button" class="tile c-teal" data-go="wallets">יתרות<small id="tWal">מזומן, ביט, פייבוקס, פייפאל וגיפט קארדים</small></button>
       <button type="button" class="tile c-grey" data-go="settings">הגדרות<small>אמצעי תשלום, קטגוריות ועוד</small></button>
     </div>
     <section class="card" id="goalCard" hidden><div class="chead"><h3>יעדי חיסכון</h3><button type="button" class="link" data-go="goals">ניהול</button></div><div id="goalList"></div></section>
@@ -409,6 +410,32 @@ function allUntil(day){
   const first=S.fixed.reduce((a,f)=>f.from&&mkOf(f.from)<a?mkOf(f.from):a,mkOf(S.openingDate));
   return list.concat(fixedOcc(first,mkOf(day)).filter(t=>t.date<=day));
 }
+const addDays=(d,n)=>{const x=new Date(d+"T12:00");x.setDate(x.getDate()+n);return ymd(x)};
+function walletsAt(day,defer){
+  const w={bank:S.opening,cash:S.cashOpening};for(const m of S.methods)if(ownWallet(m))w[m.id]=m.opening||0;
+  const ev=[];for(const k in M)for(const x of M[k].tx||[])ev.push(x);
+  const first=S.fixed.reduce((a,f)=>f.from&&mkOf(f.from)<a?mkOf(f.from):a,mkOf(S.openingDate)),last=mkOf(day);
+  fixedOcc(first<=last?first:last,last).forEach(x=>ev.push(x));
+  for(const x of ev){
+    if(x.type==="atm"){if(x.date<=day){w.bank-=x.amount;w.cash+=x.amount}continue}
+    const k=walletOf(x);
+    if(defer&&k==="bank"&&x.type==="out"){if(addDays(periodRange(periodOf(x.date))[1],1)<=day)w.bank-=x.amount;continue}
+    if(x.date<=day)w[k]=(w[k]||0)+sign(x);
+  }
+  return w;
+}
+const sumW=w=>Object.values(w).reduce((a,v)=>a+v,0);
+const MC={g:[22,163,74],y:[240,190,0],o:[245,124,0],r:[220,38,38]};
+const rgb=c=>`rgb(${c.join(",")})`;
+function meterBand(p){return p===0?"r":p<=20?"o":p<=50?"y":"g"}
+function meterShade(p){
+  // inside each band the bar drifts from the band's colour toward the next one
+  const b=meterBand(p);if(b==="r")return MC.r;
+  const[top,bot,next]=b==="g"?[100,51,"y"]:b==="y"?[50,21,"o"]:[20,1,"r"];
+  const f=Math.min(1,Math.max(0,(top-p)/(top-bot)))*0.75;
+  return MC[b].map((c,k)=>Math.round(c+(MC[next][k]-c)*f));
+}
+
 function balances(){
   const w={bank:S.opening,cash:S.cashOpening};
   for(const m of S.methods)if(ownWallet(m))w[m.id]=m.opening||0;
@@ -468,28 +495,29 @@ function render(){
 }
 function renderHome(){
   const t=today(),cur=periodOf(t),w=balances();
-  $("bal").textContent=money(w.bank);$("bal").classList.toggle("neg",w.bank<0);
-  $("bankNow").textContent="כולל הכל: עו״ש, מזומן, אפליקציות תשלום וגיפט קארדים.";
+  const hero=walletsAt(t,true);
+  $("bal").textContent=money(hero.bank);$("bal").classList.toggle("neg",hero.bank<0);
+  $("bankNow").textContent=`כולל עו״ש, מזומן, אפליקציות תשלום וגיפט קארדים · ${pName(cur)}`;
   const items=monthItems(cur);
   const hr=new Date().getHours(),gr=hr>=5&&hr<12?"בוקר טוב":hr>=12&&hr<17?"צהריים טובים":hr>=17&&hr<21?"ערב טוב":"לילה טוב";
   $("greet").textContent=S.userName?`${gr}, ${S.userName}`:gr;
   $("today").textContent=new Date().toLocaleDateString("he-IL",{weekday:"long",day:"numeric",month:"long"});
-  const cc=items.filter(x=>x.type==="out"&&x.date<=t&&methodOf(x).kind==="credit");
-  const ccBy={};cc.forEach(x=>{const m=methodOf(x);ccBy[m.name]=(ccBy[m.name]||0)+x.amount});
-  $("wallets").innerHTML=`<span>מזומן: <b class="num">${money(w.cash)}</b></span>`+liveMethods().filter(ownWallet).map(m=>`<span>${esc(m.name)}: <b class="num">${money(w[m.id]||0)}</b></span>`).join("");
+  $("wallets").innerHTML="";$("wallets").hidden=true;
   $("balSub").textContent="";
-  const rest=items.filter(x=>x.date>t&&x.type==="out");
-  const restFix=rest.filter(x=>x.fixed).reduce((a,x)=>a+x.amount,0),restOther=rest.filter(x=>!x.fixed).reduce((a,x)=>a+x.amount,0);
   const savedT=S.goals.reduce((a,g)=>a+(g.saved||0),0);
-  const inSoon=items.filter(x=>x.date>t&&x.type==="in").reduce((a,x)=>a+x.amount,0);
-  const have=Object.values(w).reduce((a,v)=>a+v,0),free=have+inSoon-restFix-restOther-savedT;
+  const free=sumW(w)-savedT;
   $("free").textContent=money(free);$("free").style.color=free<0?"var(--out)":"";
-  const pEnd=periodRange(cur)[1],daysLeft=Math.round((new Date(pEnd+"T12:00")-new Date(t+"T12:00"))/864e5)+1;
+  const[pS,pE]=periodRange(cur),daysLeft=Math.round((new Date(pE+"T12:00")-new Date(t+"T12:00"))/864e5)+1;
   $("spendLbl").textContent=`כמה נשאר לבזבז עד ${pName(cur).split(" – ")[1]||"סוף החודש"}`;
   $("daily").textContent=free>0?`${money(free/daysLeft)} ליום · ${daysLeft===1?"יום אחרון בתקופה":daysLeft+" ימים עד ה־"+cyc()+" לחודש"}`:"אין כרגע כסף פנוי לבזבוז";
-  const tot=Math.max(have,restFix+restOther+savedT,1),pct=v=>Math.max(0,Math.min(100,v/tot*100));
-  $("meter").innerHTML=`<i style="width:${pct(Math.max(free,0))}%;background:var(--in)"></i><i style="width:${pct(restFix)}%;background:var(--fix)"></i><i style="width:${pct(savedT)}%;background:#0f8bff"></i><i style="width:${pct(restOther)}%;background:var(--out)"></i>`;
-  $("legend").innerHTML=`<span><i class="dot" style="background:var(--in)"></i>פנוי</span><span><i class="dot" style="background:var(--fix)"></i>קבועים שעוד ירדו <span class="num">${money(restFix)}</span></span>`+(savedT?`<span><i class="dot" style="background:#0f8bff"></i>בחיסכון <span class="num">${money(savedT)}</span></span>`:"")+(inSoon?`<span><i class="dot" style="background:var(--in)"></i>הכנסות צפויות החודש <span class="num">+${money(inSoon)}</span></span>`:"")+(restOther?`<span><i class="dot" style="background:var(--out)"></i>מתוכנן <span class="num">${money(restOther)}</span></span>`:"");
+  const base=sumW(walletsAt(addDays(pS,-1),false))+items.filter(x=>x.type==="in"&&x.date<=t).reduce((a,x)=>a+x.amount,0)-savedT;
+  const r=base>0?Math.max(0,Math.min(1,free/base)):(free>0?1:0);
+  const pc=free<=0?0:Math.max(1,Math.round(r*100));
+  const st=pc===0?"היתרה נוצלה במלואה":pc<=20?"היתרה עומדת להיגמר":pc<=50?"יותר ממחצית מהיתרה נוצלה":"היתרה פנויה להוצאות";
+  const band=meterBand(pc),dot=rgb(MC[band]),shade=rgb(meterShade(pc));
+  $("meter").style.background=pc===0?"color-mix(in srgb,#dc2626 28%,transparent)":"";
+  $("meter").innerHTML=pc?`<i style="width:${pc}%;background:linear-gradient(to left,${dot},${shade})"></i>`:"";
+  $("legend").innerHTML=`<span><i class="dot" style="background:${dot}"></i><span style="font-weight:700;color:var(--ink)">${st}</span>${pc?` · נשאר ${pc}% מהכסף של התקופה`:""}</span>`+(savedT?`<span>בצד לחיסכון: <span class="num">${money(savedT)}</span></span>`:"");
   const al=budgetChecks(cur).filter(x=>x.r>=.8).sort((a,b)=>b.r-a.r);
   $("alerts").innerHTML=al.map(x=>`<div class="alert ${lvl(x.r)}">${esc(alertText(x))}</div>`).join("");
   const inc=sumT(items,"in"),exp=sumT(items,"out");
@@ -512,6 +540,7 @@ function renderHome(){
   $("tGoal").textContent=S.goals.length?`${money(savedT)} נחסכו ב${S.goals.length===1?"יעד אחד":"־"+S.goals.length+" יעדים"}`:"יעדים עם פס התקדמות";
   const od=S.debts.filter(d=>!d.done),owed=od.filter(d=>d.dir==="owed").reduce((a,d)=>a+d.amount-(d.paid||0),0),owe=od.filter(d=>d.dir==="owe").reduce((a,d)=>a+d.amount-(d.paid||0),0);
   $("tDebt").textContent=od.length?`מגיע לי ${money(owed)} · אני חייבת ${money(owe)}`:"מי חייב לי ולמי אני חייבת";
+  const otherW=liveMethods().filter(m=>m.kind==="cash"||ownWallet(m)).reduce((a,m)=>a+(m.kind==="cash"?w.cash:(w[m.id]||0)),0);$("tWal").textContent=`סה״כ ${money(otherW)} במזומן, באפליקציות ובגיפט קארדים`;
   const nf=S.fixed.filter(f=>!f.until).length;$("tFix").textContent=nf?`${nf} פעילים`:"הורדות והכנסות קבועות";
 }
 function runningBalances(){
@@ -939,7 +968,7 @@ function themeDlg(){
     el.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{S.theme=b.dataset.th;saveS();render();themeDlg()});
   },settings);
 }
-const GO={cycle:cycleDlg,mail:mailDlg,lock:lockDlg,backup:backupDlg,goals,debts,theme:themeDlg,methods,cats:manageCats,budgets,fixed:listFixed,bal:setBal,name:rename,settings,tx:()=>show("tx"),trends:()=>show("trends")};
+const GO={wallets:walletsDlg,cycle:cycleDlg,mail:mailDlg,lock:lockDlg,backup:backupDlg,goals,debts,theme:themeDlg,methods,cats:manageCats,budgets,fixed:listFixed,bal:setBal,name:rename,settings,tx:()=>show("tx"),trends:()=>show("trends")};
 let storeNote="";
 
 /* ---------- events ---------- */
@@ -1040,6 +1069,12 @@ function downloadIcs(name,events){
   for(const e of events){L.push("BEGIN:VEVENT",`UID:${e.uid}@pocket`,`DTSTAMP:${stamp}`,e.start,`RRULE:${e.rrule}`,`SUMMARY:${icsEsc(e.title)}`,`DESCRIPTION:${icsEsc(e.desc||"")}`,"BEGIN:VALARM","ACTION:DISPLAY",`DESCRIPTION:${icsEsc(e.title)}`,`TRIGGER:${e.trigger}`,"END:VALARM","END:VEVENT")}
   L.push("END:VCALENDAR");
   const blob=new Blob([L.join("\r\n")],{type:"text/calendar"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
+function walletsDlg(){
+  const w=balances(),hero=walletsAt(today(),true);
+  const row=(n,v,sub)=>`<div class="row"><span>${esc(n)}${sub?`<br><small>${esc(sub)}</small>`:""}</span><b class="num">${money(v)}</b></div>`;
+  dialog("יתרות",`<div style="margin-top:8px">${row("עו״ש",hero.bank,"מתעדכן בהכנסות, ובכל "+cyc()+" לחודש לפי ההוצאות")}${row("מזומן",w.cash)}${liveMethods().filter(ownWallet).map(m=>row(m.name,w[m.id]||0,m.kind==="gift"?"גיפט קארד":"אפליקציית תשלום")).join("")}</div>
+  <p class="note">לעדכון לפי היתרות האמיתיות: הגדרות ← עדכון יתרות.</p>`);
 }
 function cycleDlg(){
   dialog("יום תחילת החודש",`<p class="note">כל החישובים, התקציבים, "נשאר לבזבז" והמגמות רצים מהיום הזה ועד יום לפניו בחודש הבא, למשל לפי יום החיוב של האשראי.</p>
