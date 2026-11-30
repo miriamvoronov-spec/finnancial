@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261130225400">
+<meta name="pocket-version" content="20261130230229">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -151,7 +151,7 @@ td.r,th.r{text-align:end}
 .mopt small{color:var(--mut)}
 .mopt[aria-pressed=true]{background:var(--violet);color:var(--violetI);font-weight:700}
 .mmv{width:36px;min-height:44px;border:0;background:transparent;color:var(--acc);padding:0;flex:none;font-size:13px}.mmv:disabled{opacity:.2}
-.mrow2.ocat .mopt{font-weight:700}.mrow2.osub .mopt{padding-inline-start:34px;font-size:15px}.madd-form.osub{padding-inline-start:34px}.mmv.oplus{font-size:20px;font-weight:700}
+.combo-btn .ph,.mopt .ph{color:var(--mut);font-weight:500}
 .mdel{width:44px;min-height:44px;border:0;background:transparent;color:var(--mut);padding:0;flex:none}
 .mrow2.ask{gap:8px;padding:6px 14px;background:color-mix(in srgb,var(--out) 8%,transparent)}.mrow2.ask span{flex:1;font-size:14px}.mrow2.ask button{min-height:38px;padding:4px 12px}
 .madd{display:block;width:calc(100% - 24px);margin:8px 12px 0;border:1px dashed var(--line);color:var(--acc);background:transparent;font-weight:700}
@@ -675,24 +675,28 @@ function renderTrends(){
 /* ---------- add form ---------- */
 function cats(){return type==="in"?S.catsIn:S.catsOut}
 let giftMode=false,methOpen=false,methAdd=false,methAsk=null,catOpen=false,catAddM=false,catAsk=null;
-let oAsk=null,oSubAdd=-1;
+let oAsk=null,subOpen=false,subAddM=false;
+const oMv=(a,i,n)=>`<button type="button" class="mmv" data-${a}up="${i}" aria-label="העלאה" ${i===0?"disabled":""}>▲</button><button type="button" class="mmv" data-${a}dn="${i}" aria-label="הורדה" ${i===n-1?"disabled":""}>▼</button>`;
+const oAskRow=(t,y)=>`<div class="mrow2 ask"><span>${t}</span><button type="button" class="danger" data-oyes="${y}">מחיקה</button><button type="button" data-ono="1">ביטול</button></div>`;
+const oAddForm=(id,ph)=>`<div class="madd-form"><input id="${id}Name" placeholder="${ph}"><div class="drow" style="margin-top:8px"><button type="button" class="pri" id="${id}Save" style="margin:0">הוספה</button><button type="button" id="${id}Cancel">ביטול</button></div></div>`;
 function outPanel(){
-  const C=S.catsOut,lbl=selCat?(selSub?`${selCat} › ${selSub}`:selCat):"";
-  const btn=`<button type="button" class="combo-btn" id="catBtn" aria-expanded="${catOpen}"><span>${esc(lbl)}</span><span class="arr${catOpen?" open":""}">▾</span></button>`;
+  const C=S.catsOut;
+  const btn=`<button type="button" class="combo-btn" id="catBtn" aria-expanded="${catOpen}"><span>${esc(selCat||"")}</span><span class="arr${catOpen?" open":""}">▾</span></button>`;
   if(!catOpen)return btn;
-  const mv=(a,i,n)=>`<button type="button" class="mmv" data-${a}up="${i}" aria-label="העלאה" ${i===0?"disabled":""}>▲</button><button type="button" class="mmv" data-${a}dn="${i}" aria-label="הורדה" ${i===n-1?"disabled":""}>▼</button>`;
-  const ask=(t,y)=>`<div class="mrow2 ask"><span>${t}</span><button type="button" class="danger" data-oyes="${y}">מחיקה</button><button type="button" data-ono="1">ביטול</button></div>`;
-  let h="";
-  C.forEach((c,i)=>{const subs=S.subs[c]||[];
-    h+=oAsk==="c"+i?ask(`למחוק את ${esc(c)}${subs.length?" וכל תתי־הקטגוריות שלה":""}?`,"c"+i)
-      :`<div class="mrow2 ocat"><button type="button" class="mopt" data-oc="${i}" aria-pressed="${c===selCat&&!selSub}"><span>${esc(c)}</span></button><button type="button" class="mmv oplus" data-osadd="${i}" aria-label="הוספת תת־קטגוריה ל${esc(c)}">+</button>${mv("c",i,C.length)}<button type="button" class="mdel" data-ocdel="${i}" aria-label="מחיקת ${esc(c)}">✕</button></div>`;
-    subs.forEach((x,j)=>{h+=oAsk===`s${i}_${j}`?ask(`למחוק את ${esc(x)}?`,`s${i}_${j}`)
-      :`<div class="mrow2 osub"><button type="button" class="mopt" data-oc="${i}" data-os="${j}" aria-pressed="${c===selCat&&x===selSub}"><span>${esc(x)}</span></button><span class="mmv"></span>${mv("s"+i+"_",j,subs.length).replace(/data-s(\d+)_(up|dn)="(\d+)"/g,'data-s$2="$1_$3"')}<button type="button" class="mdel" data-osdel="${i}_${j}" aria-label="מחיקת ${esc(x)}">✕</button></div>`});
-    if(oSubAdd===i)h+=`<div class="madd-form osub"><input id="osName" placeholder="תת־קטגוריה חדשה ל${esc(c)}"><div class="drow" style="margin-top:8px"><button type="button" class="pri" id="osSave" style="margin:0">הוספה</button><button type="button" id="osCancel">ביטול</button></div></div>`;
-  });
-  const add=catAddM?`<div class="madd-form"><input id="caName" placeholder="שם קטגוריה, למשל: רכב"><div class="drow" style="margin-top:8px"><button type="button" class="pri" id="caSave" style="margin:0">הוספה</button><button type="button" id="caCancel">ביטול</button></div></div>`
-    :`<button type="button" class="madd" id="catAddBtn">+ הוספת קטגוריה</button>`;
+  const h=C.map((c,i)=>{const n=(S.subs[c]||[]).length;return oAsk==="c"+i?oAskRow(`למחוק את ${esc(c)}${n?" וכל תתי־הקטגוריות שלה":""}?`,"c"+i)
+    :`<div class="mrow2"><button type="button" class="mopt" data-oc="${i}" aria-pressed="${c===selCat}"><span>${esc(c)}</span>${n?`<small>${n}</small>`:""}</button>${oMv("c",i,C.length)}<button type="button" class="mdel" data-ocdel="${i}" aria-label="מחיקת ${esc(c)}">✕</button></div>`}).join("");
+  const add=catAddM?oAddForm("ca","שם קטגוריה, למשל: רכב"):`<button type="button" class="madd" id="catAddBtn">+ הוספת קטגוריה</button>`;
   return btn+`<div class="mpanel" role="listbox">${h}${add}</div>`;
+}
+function subPanel(){
+  const L=S.subs[selCat]||[];
+  const btn=`<button type="button" class="combo-btn" id="subBtn" aria-expanded="${subOpen}"><span${selSub?"":' class="ph"'}>${esc(selSub||(L.length?"בחרי תת־קטגוריה":"אין עדיין – אפשר להוסיף"))}</span><span class="arr${subOpen?" open":""}">▾</span></button>`;
+  if(!subOpen)return btn;
+  const h=L.map((x,j)=>oAsk==="s"+j?oAskRow(`למחוק את ${esc(x)}?`,"s"+j)
+    :`<div class="mrow2"><button type="button" class="mopt" data-osj="${j}" aria-pressed="${x===selSub}"><span>${esc(x)}</span></button>${oMv("s",j,L.length)}<button type="button" class="mdel" data-osdel="${j}" aria-label="מחיקת ${esc(x)}">✕</button></div>`).join("");
+  const none=L.length?`<div class="mrow2"><button type="button" class="mopt" data-osj="-1" aria-pressed="${!selSub}"><span class="ph">בלי תת־קטגוריה</span></button></div>`:"";
+  const add=subAddM?oAddForm("os",`תת־קטגוריה חדשה ל${esc(selCat)}`):`<button type="button" class="madd" id="subAddBtn">+ הוספת תת־קטגוריה</button>`;
+  return btn+`<div class="mpanel" role="listbox">${none}${h}${add}</div>`;
 }
 function catPanel(c){
   const btn=`<button type="button" class="combo-btn" id="catBtn" aria-expanded="${catOpen}"><span>${esc(selCat||"")}</span><span class="arr${catOpen?" open":""}">▾</span></button>`;
@@ -739,10 +743,9 @@ function renderForm(){
     const c=cats();if(!c.includes(selCat))selCat=c[0];
     if(type==="out"&&selSub&&!(S.subs[selCat]||[]).includes(selSub))selSub=null;
     $("fCats").innerHTML=type==="in"?catPanel(c):outPanel();
-    $("fCats").className="";$("subBox").hidden=true;$("catAdd").hidden=true;if(type==="in")selSub=null;
+    $("fCats").className="";$("subBox").hidden=type!=="out";$("catAdd").hidden=true;$("subAdd").hidden=true;if(type==="in")selSub=null;
+    if(type==="out"){$("subLbl").textContent="תת־קטגוריה";$("fSubs").className="";$("fSubs").innerHTML=subPanel()}
     const subs=S.subs[selCat]||[];if(selSub&&!subs.includes(selSub))selSub=null;
-    $("subLbl").textContent=`איזה סוג ${selCat}? (לא חובה)`;
-    $("fSubs").innerHTML=subs.map(n=>`<button type="button" class="chip" aria-pressed="${n===selSub}" data-sub="${esc(n)}">${esc(n)}</button>`).join("")+`<button type="button" class="chip add" id="subPlus">+ סוג</button>`;
     const mk=periodOf($("fDate").value||today()),notes=[];
     if(type==="out"){
       const b=S.budgets[selCat];if(b){const s=spent(mk,selCat);notes.push(`${selCat}: ${money(s)} מתוך ${money(b)} · נשארו ${money(b-s)}`)}
@@ -781,7 +784,7 @@ function fillNoteList(q){
 function openNoteList(all){noteFilterAll=all;fillNoteList(all?"":$("fNote").value.trim());$("noteList").hidden=false;$("fNote").setAttribute("aria-expanded","true");$("noteArrow").classList.add("open")}
 function closeNoteList(){$("noteList").hidden=true;$("fNote").setAttribute("aria-expanded","false");$("noteArrow").classList.remove("open")}
 function rememberNote(n){n=(n||"").trim();if(!n)return;if(S.noteHide)S.noteHide=S.noteHide.filter(x=>x!==n);S.notes=[n].concat((S.notes||[]).filter(x=>x!==n)).slice(0,60)}
-function openAdd(t,m){closeNoteList();giftMode=false;methOpen=false;methAdd=false;methAsk=null;catOpen=false;catAddM=false;catAsk=null;oAsk=null;oSubAdd=-1;noteEdit=null;type=t||"out";selSub=null;selMeth=m||((t||"out")==="out"&&(liveMethods("credit")[0]||{}).id)||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
+function openAdd(t,m){closeNoteList();giftMode=false;methOpen=false;methAdd=false;methAsk=null;catOpen=false;catAddM=false;catAsk=null;oAsk=null;subOpen=false;subAddM=false;noteEdit=null;type=t||"out";selSub=null;selMeth=m||((t||"out")==="out"&&(liveMethods("credit")[0]||{}).id)||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
 
 /* ---------- toast ---------- */
 let tt,undoFn=null;
@@ -1079,30 +1082,19 @@ $("fMeth").onclick=e=>{
   renderForm()};
 $("fMeth").addEventListener("change",e=>{if(e.target.id==="maKind")$("maBal").hidden=!["app","gift"].includes(e.target.value)});
 $("fCats").onclick=e=>{const g=s=>e.target.closest(s);
-  if(g("#catBtn")){catOpen=!catOpen;catAddM=false;catAsk=null;oAsk=null;oSubAdd=-1;renderForm();return}
+  if(g("#catBtn")){catOpen=!catOpen;catAddM=false;catAsk=null;oAsk=null;subOpen=false;renderForm();return}
   if(g("#catAddBtn")){catAddM=true;renderForm();setTimeout(()=>$("caName")&&$("caName").focus(),30);return}
   if(g("#caCancel")){catAddM=false;renderForm();return}
   if(type==="out"){
-    const C=S.catsOut,sw=(L,i,j)=>{if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];saveS();renderForm()};
-    if(g("#caSave")){const v=$("caName").value.trim();if(!v)return toast("צריך שם");if(!C.includes(v)){C.push(v);saveS()}selCat=v;selSub=null;catAddM=false;renderForm();toast(`${v} נוספה`);return}
-    let b;
-    if(b=g("[data-osadd]")){oSubAdd=+b.dataset.osadd;oAsk=null;renderForm();setTimeout(()=>$("osName")&&$("osName").focus(),30);return}
-    if(g("#osCancel")){oSubAdd=-1;renderForm();return}
-    if(g("#osSave")){const v=$("osName").value.trim(),c=C[oSubAdd];if(!v)return toast("צריך שם");const L=S.subs[c]=S.subs[c]||[];if(!L.includes(v)){L.push(v);saveS()}selCat=c;selSub=v;oSubAdd=-1;renderForm();toast(`${v} נוספה תחת ${c}`);return}
+    const C=S.catsOut,sw=(L,i,j)=>{if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];saveS();renderForm()};let b;
+    if(g("#caSave")){const v=$("caName").value.trim();if(!v)return toast("צריך שם");if(!C.includes(v)){C.push(v);saveS()}selCat=v;selSub=null;catAddM=false;catOpen=false;renderForm();toast(`${v} נוספה ונבחרה`);return}
     if(b=g("[data-cup]")){const i=+b.dataset.cup;sw(C,i,i-1);return}
     if(b=g("[data-cdn]")){const i=+b.dataset.cdn;sw(C,i,i+1);return}
-    if(b=g("[data-sup]")){const[i,j]=b.dataset.sup.split("_").map(Number);sw(S.subs[C[i]],j,j-1);return}
-    if(b=g("[data-sdn]")){const[i,j]=b.dataset.sdn.split("_").map(Number);sw(S.subs[C[i]],j,j+1);return}
     if(b=g("[data-ocdel]")){if(C.length<2)return toast("צריך להשאיר לפחות קטגוריה אחת");oAsk="c"+b.dataset.ocdel;renderForm();return}
-    if(b=g("[data-osdel]")){oAsk="s"+b.dataset.osdel;renderForm();return}
     if(g("[data-ono]")){oAsk=null;renderForm();return}
-    if(b=g("[data-oyes]")){const k=b.dataset.oyes;oAsk=null;
-      if(k[0]==="c"){const i=+k.slice(1),c=C[i],subs=S.subs[c];C.splice(i,1);delete S.subs[c];if(selCat===c){selCat=C[0];selSub=null}saveS();renderForm();
-        toast(`${c} נמחקה`,()=>{if(!C.includes(c)){C.splice(Math.min(i,C.length),0,c);if(subs)S.subs[c]=subs;saveS()}renderForm()})}
-      else{const[i,j]=k.slice(1).split("_").map(Number),c=C[i],L=S.subs[c],x=L[j];L.splice(j,1);if(selCat===c&&selSub===x)selSub=null;saveS();renderForm();
-        toast(`${x} נמחקה`,()=>{const L2=S.subs[c]=S.subs[c]||[];if(!L2.includes(x)){L2.splice(Math.min(j,L2.length),0,x);saveS()}renderForm()})}
-      return}
-    if(b=g("[data-oc]")){selCat=C[+b.dataset.oc];selSub=b.dataset.os!=null?S.subs[selCat][+b.dataset.os]:null;catOpen=false;oSubAdd=-1;renderForm()}
+    if(b=g("[data-oyes]")){const i=+b.dataset.oyes.slice(1),c=C[i],subs=S.subs[c];oAsk=null;C.splice(i,1);delete S.subs[c];if(selCat===c){selCat=C[0];selSub=null}saveS();renderForm();
+      toast(`${c} נמחקה`,()=>{if(!C.includes(c)){C.splice(Math.min(i,C.length),0,c);if(subs)S.subs[c]=subs;saveS()}renderForm()});return}
+    if(b=g("[data-oc]")){const c=C[+b.dataset.oc];if(c!==selCat)selSub=null;selCat=c;catOpen=false;subOpen=!!(S.subs[c]||[]).length&&!selSub;renderForm()}
     return}
   if(g("#caSave")){const v=$("caName").value.trim();if(!v)return toast("צריך שם");if(!S.catsIn.includes(v)){S.catsIn.push(v);saveS()}selCat=v;catAddM=false;catOpen=false;renderForm();toast(`${v} נוספה ונבחרה`);return}
   const mv=g("[data-cup]")||g("[data-cdown]");if(mv){const up=!!mv.dataset.cup,n=up?mv.dataset.cup:mv.dataset.cdown,L=S.catsIn,i=L.indexOf(n),j=up?i-1:i+1;if(i<0||j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];saveS();renderForm();const f=$("fCats").querySelector(`[data-${up?"cup":"cdown"}="${CSS.escape(n)}"]`);if(f&&!f.disabled)f.focus();return}
@@ -1111,7 +1103,21 @@ $("fCats").onclick=e=>{const g=s=>e.target.closest(s);
   const cy=g("[data-cdelyes]");if(cy){const n=cy.dataset.cdelyes,i=S.catsIn.indexOf(n);if(i<0||S.catsIn.length<2)return;S.catsIn.splice(i,1);if(selCat===n)selCat=S.catsIn[0];catAsk=null;saveS();renderForm();toast(`${n} נמחקה מהרשימה`,()=>{if(!S.catsIn.includes(n)){S.catsIn.splice(Math.min(i,S.catsIn.length),0,n);saveS()}renderForm()});return}
   if(type==="in"){const b=g("[data-cat]");if(b){selCat=b.dataset.cat;catOpen=false;renderForm()}return}
   if(e.target.closest("#catPlus")){$("catAdd").hidden=false;$("newCat").focus();return}const b=e.target.closest("[data-cat]");if(b){selCat=b.dataset.cat;selSub=null;$("subAdd").hidden=true;renderForm()}};
-$("fSubs").onclick=e=>{if(e.target.closest("#subPlus")){$("subAdd").hidden=false;$("newSub").focus();return}const b=e.target.closest("[data-sub]");if(b){selSub=selSub===b.dataset.sub?null:b.dataset.sub;renderForm()}};
+$("fSubs").onclick=e=>{const g=s=>e.target.closest(s);
+  if(type==="out"){const L=S.subs[selCat]=S.subs[selCat]||[],sw=(i,j)=>{if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];saveS();renderForm()};let b;
+    if(g("#subBtn")){subOpen=!subOpen;subAddM=false;oAsk=null;catOpen=false;renderForm();return}
+    if(g("#subAddBtn")){subAddM=true;renderForm();setTimeout(()=>$("osName")&&$("osName").focus(),30);return}
+    if(g("#osCancel")){subAddM=false;renderForm();return}
+    if(g("#osSave")){const v=$("osName").value.trim();if(!v)return toast("צריך שם");if(!L.includes(v)){L.push(v);saveS()}selSub=v;subAddM=false;subOpen=false;renderForm();toast(`${v} נוספה תחת ${selCat}`);return}
+    if(b=g("[data-sup]")){const j=+b.dataset.sup;sw(j,j-1);return}
+    if(b=g("[data-sdn]")){const j=+b.dataset.sdn;sw(j,j+1);return}
+    if(b=g("[data-osdel]")){oAsk="s"+b.dataset.osdel;renderForm();return}
+    if(g("[data-ono]")){oAsk=null;renderForm();return}
+    if(b=g("[data-oyes]")){const j=+b.dataset.oyes.slice(1),x=L[j],c=selCat;oAsk=null;L.splice(j,1);if(selSub===x)selSub=null;saveS();renderForm();
+      toast(`${x} נמחקה`,()=>{const L2=S.subs[c]=S.subs[c]||[];if(!L2.includes(x)){L2.splice(Math.min(j,L2.length),0,x);saveS()}renderForm()});return}
+    if(b=g("[data-osj]")){const j=+b.dataset.osj;selSub=j<0?null:L[j];subOpen=false;renderForm()}
+    return}
+  if(e.target.closest("#subPlus")){$("subAdd").hidden=false;$("newSub").focus();return}const b=e.target.closest("[data-sub]");if(b){selSub=selSub===b.dataset.sub?null:b.dataset.sub;renderForm()}};
 $("addCat").onclick=()=>{const v=$("newCat").value.trim();if(!v)return;const k=type==="in"?"catsIn":"catsOut";if(!S[k].includes(v)){S[k].push(v);saveS()}selCat=v;selSub=null;$("newCat").value="";$("catAdd").hidden=true;renderForm()};
 $("addSub").onclick=()=>{const v=$("newSub").value.trim();if(!v)return;S.subs[selCat]=S.subs[selCat]||[];if(!S.subs[selCat].includes(v)){S.subs[selCat].push(v);saveS()}selSub=v;$("newSub").value="";$("subAdd").hidden=true;renderForm()};
 $("fFixed").onchange=()=>{$("fixBox").hidden=!$("fFixed").checked;if(!$("fDay").value)$("fDay").value=+$("fDate").value.slice(8)||1;renderForm()};
