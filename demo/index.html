@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket – דמו</title>
-<meta name="pocket-version" content="20261130215548">
+<meta name="pocket-version" content="20261130215712">
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#3a4bff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1216,6 +1216,15 @@ async function lockDlg(){
 /* ---------- boot ---------- */
 function finish(note){loaded=true;storeNote=note;show(location.hash.slice(1)||"home")}
 loadLocal();
+/* demo only: open with sample data when the demo is empty */
+if(!S){
+  const pS=periodRange(periodOf(today()))[0],t=today(),at=n=>{const d=addDays(pS,n);return d>t?t:d};
+  const m=clone(DEF_METHODS);m.push({id:"gift_demo",kind:"gift",name:"BuyMe",opening:200});
+  S={appName:"Pocket",userName:"דוגמה",opening:5000,cashOpening:300,openingDate:pS,catsIn:DEF_IN.slice(),catsOut:DEF_OUT.slice(),subs:clone(DEF_SUBS),budgets:{"סופר":1500,"בילויים":800},subBudgets:{},fixed:[{id:"fx_el",type:"out",method:"standing",amount:250,cat:"חשמל",sub:"",day:+addDays(pS,4).slice(8),name:"חברת החשמל",from:pS},{id:"fx_rent",type:"out",method:"standing",amount:3500,cat:"שכר דירה",sub:"",day:10,name:"שכר דירה",from:pS}],methods:m,goals:[{id:"g1",name:"טיסה ליוון",target:3000,saved:600,by:"",log:[]}],debts:[],notes:[],theme:"auto",totalBudget:0,cycleDay:15};
+  const tx=[["in",8000,"משכורת","","bank",5,"משכורת נובמבר"],["out",320,"סופר","סופר","cc1",1,"רמי לוי"],["out",180,"בילויים","מסעדה","cc1",3,"ארוחה עם חברות"],["in",150,"העברה בביט","","bit",6,"החזר מדנה"],["out",120,"קניות וביגוד","בגדים","gift_demo",8,"חולצה"],["out",25,"בילויים","בית קפה","cash",9,"קפה"],["out",250,"דלק ותחבורה","דלק","cc1",12,"דלק"],["out",60,"סופר","מכולת","cash",15,"מכולת"]];
+  M={};for(const[ty,a,c,sb,me,n,note]of tx){const d=at(n),k=mkOf(d);(M[k]=M[k]||{tx:[],ov:{}}).tx.push({id:uid8(),type:ty,method:me,amount:a,cat:c,sub:sb,date:d,note})}
+  saveLocal();
+}
 let skipLock=false;try{skipLock=sessionStorage.getItem("pocket-skip-lock")==="1";sessionStorage.removeItem("pocket-skip-lock")}catch(e){}
 if(LOCK&&!skipLock)showLock();
 /* auto-update: when the app comes back to the screen, load a newer version if one is out */
