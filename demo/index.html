@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket – דמו</title>
-<meta name="pocket-version" content="20261130205409">
+<meta name="pocket-version" content="20261130210145">
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#3a4bff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -425,11 +425,17 @@ function walletsAt(day,defer){
   return w;
 }
 const sumW=w=>Object.values(w).reduce((a,v)=>a+v,0);
-function meterColor(p){
-  const st=[[0,[220,38,38]],[20,[245,124,0]],[50,[240,190,0]],[100,[22,163,74]]];
-  for(let i=1;i<st.length;i++)if(p<=st[i][0]){const[a,ca]=st[i-1],[b,cb]=st[i],f=(p-a)/(b-a);return`rgb(${ca.map((c,k)=>Math.round(c+(cb[k]-c)*f)).join(",")})`}
-  return"rgb(22,163,74)";
+const MC={g:[22,163,74],y:[240,190,0],o:[245,124,0],r:[220,38,38]};
+const rgb=c=>`rgb(${c.join(",")})`;
+function meterBand(p){return p===0?"r":p<=20?"o":p<=50?"y":"g"}
+function meterShade(p){
+  // inside each band the bar drifts from the band's colour toward the next one
+  const b=meterBand(p);if(b==="r")return MC.r;
+  const[top,bot,next]=b==="g"?[100,51,"y"]:b==="y"?[50,21,"o"]:[20,1,"r"];
+  const f=Math.min(1,Math.max(0,(top-p)/(top-bot)))*0.75;
+  return MC[b].map((c,k)=>Math.round(c+(MC[next][k]-c)*f));
 }
+
 function balances(){
   const w={bank:S.opening,cash:S.cashOpening};
   for(const m of S.methods)if(ownWallet(m))w[m.id]=m.opening||0;
@@ -508,10 +514,10 @@ function renderHome(){
   const r=base>0?Math.max(0,Math.min(1,free/base)):(free>0?1:0);
   const pc=free<=0?0:Math.max(1,Math.round(r*100));
   const st=pc===0?"היתרה נוצלה במלואה":pc<=20?"היתרה עומדת להיגמר":pc<=50?"יותר ממחצית מהיתרה נוצלה":"היתרה פנויה להוצאות";
-  const now=meterColor(pc),from=meterColor(Math.min(100,pc+30));
+  const band=meterBand(pc),dot=rgb(MC[band]),shade=rgb(meterShade(pc));
   $("meter").style.background=pc===0?"color-mix(in srgb,#dc2626 28%,transparent)":"";
-  $("meter").innerHTML=pc?`<i style="width:${pc}%;background:linear-gradient(to left,${from},${now})"></i>`:"";
-  $("legend").innerHTML=`<span><i class="dot" style="background:${now}"></i><span style="font-weight:700;color:var(--ink)">${st}</span>${pc?` · נשאר ${pc}% מהכסף של התקופה`:""}</span>`+(savedT?`<span>בצד לחיסכון: <span class="num">${money(savedT)}</span></span>`:"");
+  $("meter").innerHTML=pc?`<i style="width:${pc}%;background:linear-gradient(to left,${dot},${shade})"></i>`:"";
+  $("legend").innerHTML=`<span><i class="dot" style="background:${dot}"></i><span style="font-weight:700;color:var(--ink)">${st}</span>${pc?` · נשאר ${pc}% מהכסף של התקופה`:""}</span>`+(savedT?`<span>בצד לחיסכון: <span class="num">${money(savedT)}</span></span>`:"");
   const al=budgetChecks(cur).filter(x=>x.r>=.8).sort((a,b)=>b.r-a.r);
   $("alerts").innerHTML=al.map(x=>`<div class="alert ${lvl(x.r)}">${esc(alertText(x))}</div>`).join("");
   const inc=sumT(items,"in"),exp=sumT(items,"out");
