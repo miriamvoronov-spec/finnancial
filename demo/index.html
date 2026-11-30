@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket – דמו</title>
-<meta name="pocket-version" content="20261130230136">
+<meta name="pocket-version" content="20261130231038">
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#3a4bff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -150,6 +150,7 @@ td.r,th.r{text-align:end}
 .mopt small{color:var(--mut)}
 .mopt[aria-pressed=true]{background:var(--violet);color:var(--violetI);font-weight:700}
 .mmv{width:36px;min-height:44px;border:0;background:transparent;color:var(--acc);padding:0;flex:none;font-size:13px}.mmv:disabled{opacity:.2}
+.mmv.med{color:var(--mut);font-size:15px}.madd-form.erow{padding:8px 12px;background:var(--soft)}
 .combo-btn .ph,.mopt .ph{color:var(--mut);font-weight:500}
 .mdel{width:44px;min-height:44px;border:0;background:transparent;color:var(--mut);padding:0;flex:none}
 .mrow2.ask{gap:8px;padding:6px 14px;background:color-mix(in srgb,var(--out) 8%,transparent)}.mrow2.ask span{flex:1;font-size:14px}.mrow2.ask button{min-height:38px;padding:4px 12px}
@@ -675,7 +676,28 @@ function renderTrends(){
 /* ---------- add form ---------- */
 function cats(){return type==="in"?S.catsIn:S.catsOut}
 let giftMode=false,methOpen=false,methAdd=false,methAsk=null,catOpen=false,catAddM=false,catAsk=null;
-let oAsk=null,subOpen=false,subAddM=false;
+let oAsk=null,subOpen=false,subAddM=false,edKey=null;
+const edRow=(k,v)=>`<div class="madd-form erow"><input id="edName" value="${esc(v)}" aria-label="שם חדש"><div class="drow" style="margin-top:8px"><button type="button" class="pri" data-edsave="${k}" style="margin:0">שמירת השם</button><button type="button" data-edcancel="1">ביטול</button></div></div>`;
+function eachTx(f){for(const k in M){let ch=false;for(const x of M[k].tx||[])if(f(x))ch=true;if(ch)saveM(k)}(S.fixed||[]).forEach(f)}
+function renameCat(t,o,n){const L=t==="in"?S.catsIn:S.catsOut,i=L.indexOf(o);if(i<0)return false;if(L.includes(n)){toast("כבר יש קטגוריה בשם הזה");return false}
+  L[i]=n;const isT=x=>t==="in"?x.type==="in":x.type!=="in";eachTx(x=>{if(isT(x)&&x.cat===o){x.cat=n;return true}});
+  if(t!=="in"){if(S.subs[o]){S.subs[n]=S.subs[o];delete S.subs[o]}if(S.budgets[o]!=null){S.budgets[n]=S.budgets[o];delete S.budgets[o]}
+    for(const k of Object.keys(S.subBudgets))if(k.startsWith(o+"|")){S.subBudgets[n+k.slice(o.length)]=S.subBudgets[k];delete S.subBudgets[k]}}
+  if(selCat===o)selCat=n;saveS();render();return true}
+function renameSub(c,o,n){const L=S.subs[c]||[],i=L.indexOf(o);if(i<0)return false;if(L.includes(n)){toast("כבר יש תת־קטגוריה בשם הזה");return false}
+  L[i]=n;eachTx(x=>{if(x.type!=="in"&&x.cat===c&&x.sub===o){x.sub=n;return true}});
+  if(S.subBudgets[c+"|"+o]!=null){S.subBudgets[c+"|"+n]=S.subBudgets[c+"|"+o];delete S.subBudgets[c+"|"+o]}
+  if(selSub===o&&selCat===c)selSub=n;saveS();render();return true}
+function edClick(g){let b;
+  if(b=g("[data-ed]")){edKey=b.dataset.ed;oAsk=null;catAsk=null;renderForm();setTimeout(()=>{const i=$("edName");if(i){i.focus();i.select()}},30);return true}
+  if(g("[data-edcancel]")){edKey=null;renderForm();return true}
+  if(b=g("[data-edsave]")){const k=b.dataset.edsave,v=$("edName").value.trim();if(!v){toast("צריך שם");return true}
+    const kind=k[0],i=+k.slice(1);let o,ok=true;
+    if(kind==="i"){o=S.catsIn[i];if(v!==o)ok=renameCat("in",o,v)}
+    else if(kind==="c"){o=S.catsOut[i];if(v!==o)ok=renameCat("out",o,v)}
+    else{o=(S.subs[selCat]||[])[i];if(v!==o)ok=renameSub(selCat,o,v)}
+    if(ok){edKey=null;renderForm();if(v!==o)toast(`השם שונה ל־${v}, כולל בתנועות הקיימות`)}return true}
+  return false}
 const oMv=(a,i,n)=>`<button type="button" class="mmv" data-${a}up="${i}" aria-label="העלאה" ${i===0?"disabled":""}>▲</button><button type="button" class="mmv" data-${a}dn="${i}" aria-label="הורדה" ${i===n-1?"disabled":""}>▼</button>`;
 const oAskRow=(t,y)=>`<div class="mrow2 ask"><span>${t}</span><button type="button" class="danger" data-oyes="${y}">מחיקה</button><button type="button" data-ono="1">ביטול</button></div>`;
 const oAddForm=(id,ph)=>`<div class="madd-form"><input id="${id}Name" placeholder="${ph}"><div class="drow" style="margin-top:8px"><button type="button" class="pri" id="${id}Save" style="margin:0">הוספה</button><button type="button" id="${id}Cancel">ביטול</button></div></div>`;
@@ -684,7 +706,7 @@ function outPanel(){
   const btn=`<button type="button" class="combo-btn" id="catBtn" aria-expanded="${catOpen}"><span>${esc(selCat||"")}</span><span class="arr${catOpen?" open":""}">▾</span></button>`;
   if(!catOpen)return btn;
   const h=C.map((c,i)=>{const n=(S.subs[c]||[]).length;return oAsk==="c"+i?oAskRow(`למחוק את ${esc(c)}${n?" וכל תתי־הקטגוריות שלה":""}?`,"c"+i)
-    :`<div class="mrow2"><button type="button" class="mopt" data-oc="${i}" aria-pressed="${c===selCat}"><span>${esc(c)}</span>${n?`<small>${n}</small>`:""}</button>${oMv("c",i,C.length)}<button type="button" class="mdel" data-ocdel="${i}" aria-label="מחיקת ${esc(c)}">✕</button></div>`}).join("");
+    :edKey==="c"+i?edRow("c"+i,c):`<div class="mrow2"><button type="button" class="mopt" data-oc="${i}" aria-pressed="${c===selCat}"><span>${esc(c)}</span>${n?`<small>${n}</small>`:""}</button><button type="button" class="mmv med" data-ed="c${i}" aria-label="עריכת השם">✎</button>${oMv("c",i,C.length)}<button type="button" class="mdel" data-ocdel="${i}" aria-label="מחיקת ${esc(c)}">✕</button></div>`}).join("");
   const add=catAddM?oAddForm("ca","שם קטגוריה, למשל: רכב"):`<button type="button" class="madd" id="catAddBtn">+ הוספת קטגוריה</button>`;
   return btn+`<div class="mpanel" role="listbox">${h}${add}</div>`;
 }
@@ -693,7 +715,7 @@ function subPanel(){
   const btn=`<button type="button" class="combo-btn" id="subBtn" aria-expanded="${subOpen}"><span${selSub?"":' class="ph"'}>${esc(selSub||(L.length?"בחרי תת־קטגוריה":"אין עדיין – אפשר להוסיף"))}</span><span class="arr${subOpen?" open":""}">▾</span></button>`;
   if(!subOpen)return btn;
   const h=L.map((x,j)=>oAsk==="s"+j?oAskRow(`למחוק את ${esc(x)}?`,"s"+j)
-    :`<div class="mrow2"><button type="button" class="mopt" data-osj="${j}" aria-pressed="${x===selSub}"><span>${esc(x)}</span></button>${oMv("s",j,L.length)}<button type="button" class="mdel" data-osdel="${j}" aria-label="מחיקת ${esc(x)}">✕</button></div>`).join("");
+    :edKey==="s"+j?edRow("s"+j,x):`<div class="mrow2"><button type="button" class="mopt" data-osj="${j}" aria-pressed="${x===selSub}"><span>${esc(x)}</span></button><button type="button" class="mmv med" data-ed="s${j}" aria-label="עריכת השם">✎</button>${oMv("s",j,L.length)}<button type="button" class="mdel" data-osdel="${j}" aria-label="מחיקת ${esc(x)}">✕</button></div>`).join("");
   const none=L.length?`<div class="mrow2"><button type="button" class="mopt" data-osj="-1" aria-pressed="${!selSub}"><span class="ph">בלי תת־קטגוריה</span></button></div>`:"";
   const add=subAddM?oAddForm("os",`תת־קטגוריה חדשה ל${esc(selCat)}`):`<button type="button" class="madd" id="subAddBtn">+ הוספת תת־קטגוריה</button>`;
   return btn+`<div class="mpanel" role="listbox">${none}${h}${add}</div>`;
@@ -702,7 +724,7 @@ function catPanel(c){
   const btn=`<button type="button" class="combo-btn" id="catBtn" aria-expanded="${catOpen}"><span>${esc(selCat||"")}</span><span class="arr${catOpen?" open":""}">▾</span></button>`;
   if(!catOpen)return btn;
   const row=n=>catAsk===n?`<div class="mrow2 ask"><span>למחוק את ${esc(n)}?</span><button type="button" class="danger" data-cdelyes="${esc(n)}">מחיקה</button><button type="button" data-cdelno="1">ביטול</button></div>`
-    :`<div class="mrow2"><button type="button" class="mopt" data-cat="${esc(n)}" aria-pressed="${n===selCat}"><span>${esc(n)}</span></button><button type="button" class="mmv" data-cup="${esc(n)}" aria-label="העלאת ${esc(n)}" ${c.indexOf(n)===0?"disabled":""}>▲</button><button type="button" class="mmv" data-cdown="${esc(n)}" aria-label="הורדת ${esc(n)}" ${c.indexOf(n)===c.length-1?"disabled":""}>▼</button>${c.length>1?`<button type="button" class="mdel" data-cdel="${esc(n)}" aria-label="מחיקת ${esc(n)}">✕</button>`:`<span class="mdel"></span>`}</div>`;
+    :edKey==="i"+c.indexOf(n)?edRow("i"+c.indexOf(n),n):`<div class="mrow2"><button type="button" class="mopt" data-cat="${esc(n)}" aria-pressed="${n===selCat}"><span>${esc(n)}</span></button><button type="button" class="mmv med" data-ed="i${c.indexOf(n)}" aria-label="עריכת השם">✎</button><button type="button" class="mmv" data-cup="${esc(n)}" aria-label="העלאת ${esc(n)}" ${c.indexOf(n)===0?"disabled":""}>▲</button><button type="button" class="mmv" data-cdown="${esc(n)}" aria-label="הורדת ${esc(n)}" ${c.indexOf(n)===c.length-1?"disabled":""}>▼</button>${c.length>1?`<button type="button" class="mdel" data-cdel="${esc(n)}" aria-label="מחיקת ${esc(n)}">✕</button>`:`<span class="mdel"></span>`}</div>`;
   const add=catAddM?`<div class="madd-form"><input id="caName" placeholder="שם קטגוריה, למשל: מתנה"><div class="drow" style="margin-top:8px"><button type="button" class="pri" id="caSave" style="margin:0">הוספה</button><button type="button" id="caCancel">ביטול</button></div></div>`
     :`<button type="button" class="madd" id="catAddBtn">+ הוספת קטגוריה</button>`;
   return btn+`<div class="mpanel" role="listbox">${c.map(row).join("")}${add}</div>`;
@@ -784,7 +806,7 @@ function fillNoteList(q){
 function openNoteList(all){noteFilterAll=all;fillNoteList(all?"":$("fNote").value.trim());$("noteList").hidden=false;$("fNote").setAttribute("aria-expanded","true");$("noteArrow").classList.add("open")}
 function closeNoteList(){$("noteList").hidden=true;$("fNote").setAttribute("aria-expanded","false");$("noteArrow").classList.remove("open")}
 function rememberNote(n){n=(n||"").trim();if(!n)return;if(S.noteHide)S.noteHide=S.noteHide.filter(x=>x!==n);S.notes=[n].concat((S.notes||[]).filter(x=>x!==n)).slice(0,60)}
-function openAdd(t,m){closeNoteList();giftMode=false;methOpen=false;methAdd=false;methAsk=null;catOpen=false;catAddM=false;catAsk=null;oAsk=null;subOpen=false;subAddM=false;noteEdit=null;type=t||"out";selSub=null;selMeth=m||((t||"out")==="out"&&(liveMethods("credit")[0]||{}).id)||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
+function openAdd(t,m){closeNoteList();giftMode=false;methOpen=false;methAdd=false;methAsk=null;catOpen=false;catAddM=false;catAsk=null;oAsk=null;subOpen=false;subAddM=false;edKey=null;noteEdit=null;type=t||"out";selSub=null;selMeth=m||((t||"out")==="out"&&(liveMethods("credit")[0]||{}).id)||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
 
 /* ---------- toast ---------- */
 let tt,undoFn=null;
@@ -1063,7 +1085,7 @@ const GO={wallets:walletsDlg,cycle:cycleDlg,mail:mailDlg,lock:lockDlg,backup:bac
 let storeNote="";
 
 /* ---------- events ---------- */
-document.querySelectorAll("#txForm .seg button").forEach(b=>b.onclick=()=>{type=b.dataset.type;catOpen=false;catAddM=false;catAsk=null;renderForm()});
+document.querySelectorAll("#txForm .seg button").forEach(b=>b.onclick=()=>{type=b.dataset.type;edKey=null;subOpen=false;catOpen=false;catAddM=false;catAsk=null;renderForm()});
 document.querySelectorAll(".tile[data-add]").forEach(b=>b.onclick=()=>openAdd(b.dataset.add));
 document.querySelectorAll(".tile[data-go]").forEach(b=>b.onclick=()=>{inSet=false;GO[b.dataset.go]()});
 document.querySelectorAll(".nav [data-view]").forEach(b=>b.onclick=()=>{if(b.dataset.view==="tx")viewM=periodOf(today());show(b.dataset.view)});
@@ -1081,8 +1103,8 @@ $("fMeth").onclick=e=>{
   if(m&&m.kind==="standing"&&type==="out"&&!$("fFixed").checked){$("fFixed").checked=true;$("fInst").checked=false;$("fixBox").hidden=false;if(!$("fDay").value)$("fDay").value=+$("fDate").value.slice(8)||1}
   renderForm()};
 $("fMeth").addEventListener("change",e=>{if(e.target.id==="maKind")$("maBal").hidden=!["app","gift"].includes(e.target.value)});
-$("fCats").onclick=e=>{const g=s=>e.target.closest(s);
-  if(g("#catBtn")){catOpen=!catOpen;catAddM=false;catAsk=null;oAsk=null;subOpen=false;renderForm();return}
+$("fCats").onclick=e=>{const g=s=>e.target.closest(s);if(edClick(g))return;
+  if(g("#catBtn")){edKey=null;catOpen=!catOpen;catAddM=false;catAsk=null;oAsk=null;subOpen=false;renderForm();return}
   if(g("#catAddBtn")){catAddM=true;renderForm();setTimeout(()=>$("caName")&&$("caName").focus(),30);return}
   if(g("#caCancel")){catAddM=false;renderForm();return}
   if(type==="out"){
@@ -1103,9 +1125,9 @@ $("fCats").onclick=e=>{const g=s=>e.target.closest(s);
   const cy=g("[data-cdelyes]");if(cy){const n=cy.dataset.cdelyes,i=S.catsIn.indexOf(n);if(i<0||S.catsIn.length<2)return;S.catsIn.splice(i,1);if(selCat===n)selCat=S.catsIn[0];catAsk=null;saveS();renderForm();toast(`${n} נמחקה מהרשימה`,()=>{if(!S.catsIn.includes(n)){S.catsIn.splice(Math.min(i,S.catsIn.length),0,n);saveS()}renderForm()});return}
   if(type==="in"){const b=g("[data-cat]");if(b){selCat=b.dataset.cat;catOpen=false;renderForm()}return}
   if(e.target.closest("#catPlus")){$("catAdd").hidden=false;$("newCat").focus();return}const b=e.target.closest("[data-cat]");if(b){selCat=b.dataset.cat;selSub=null;$("subAdd").hidden=true;renderForm()}};
-$("fSubs").onclick=e=>{const g=s=>e.target.closest(s);
+$("fSubs").onclick=e=>{const g=s=>e.target.closest(s);if(edClick(g))return;
   if(type==="out"){const L=S.subs[selCat]=S.subs[selCat]||[],sw=(i,j)=>{if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];saveS();renderForm()};let b;
-    if(g("#subBtn")){subOpen=!subOpen;subAddM=false;oAsk=null;catOpen=false;renderForm();return}
+    if(g("#subBtn")){edKey=null;subOpen=!subOpen;subAddM=false;oAsk=null;catOpen=false;renderForm();return}
     if(g("#subAddBtn")){subAddM=true;renderForm();setTimeout(()=>$("osName")&&$("osName").focus(),30);return}
     if(g("#osCancel")){subAddM=false;renderForm();return}
     if(g("#osSave")){const v=$("osName").value.trim();if(!v)return toast("צריך שם");if(!L.includes(v)){L.push(v);saveS()}selSub=v;subAddM=false;subOpen=false;renderForm();toast(`${v} נוספה תחת ${selCat}`);return}
