@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket – דמו</title>
-<meta name="pocket-version" content="20261130221135">
+<meta name="pocket-version" content="20261130221602">
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#3a4bff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -137,7 +137,7 @@ td.r,th.r{text-align:end}
 .combo-btn{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:50px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-weight:700;padding:8px 14px;text-align:start}
 .combo-btn small{color:var(--mut);font-weight:500;margin-inline-start:6px}
 .combo-btn .arr{transition:transform .15s;color:var(--mut)}.combo-btn .arr.open{transform:rotate(180deg)}
-.mpanel{border:1px solid var(--line);border-radius:12px;margin-top:6px;padding:4px 0 8px;max-height:380px;overflow:auto;background:var(--bg);box-shadow:0 10px 24px -14px rgba(0,0,0,.4)}
+.mpanel{border:1px solid var(--line);border-radius:12px;margin-top:6px;padding:6px 0 8px;max-height:380px;overflow:auto;background:var(--bg);box-shadow:0 10px 24px -14px rgba(0,0,0,.4)}
 .mgrp{font-size:12px;color:var(--mut);padding:10px 14px 2px;font-weight:700}
 .mrow2{display:flex;align-items:center}
 .mopt{flex:1;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:start;border:0;border-radius:0;background:transparent;min-height:46px;padding:6px 14px}
@@ -656,6 +656,7 @@ function renderTrends(){
 /* ---------- add form ---------- */
 function cats(){return type==="in"?S.catsIn:S.catsOut}
 let giftMode=false,methOpen=false,methAdd=false,methAsk=null;
+const MORDER=["credit","cash","check","standing","bank","app","gift"];
 const KADD=[["credit","כרטיס אשראי"],["check","פנקס צ׳קים"],["standing","הוראת קבע"],["app","אפליקציית תשלום"],["gift","גיפט קארד"]];
 function methChips(){
   const list=liveMethods().filter(m=>!(type==="in"&&(m.kind==="credit"||m.kind==="standing")));
@@ -670,7 +671,7 @@ function methChips(){
   if(!methOpen)return btn;
   const row=m=>methAsk===m.id?`<div class="mrow2 ask"><span>למחוק את ${esc(m.name)}?</span><button type="button" class="danger" data-delyes="${esc(m.id)}">מחיקה</button><button type="button" data-delno="1">ביטול</button></div>`
     :`<div class="mrow2"><button type="button" class="mopt" data-meth="${esc(m.id)}" aria-pressed="${m.id===selMeth}"><span>${esc(m.name)}</span>${hasBal(m)?`<small class="num">${money(bal(m))}</small>`:""}</button>${m.kind==="bank"||m.kind==="cash"?`<span class="mdel"></span>`:`<button type="button" class="mdel" data-del="${esc(m.id)}" aria-label="מחיקת ${esc(m.name)}">✕</button>`}</div>`;
-  const groups=KINDS.map(([k,n])=>{const ms=list.filter(m=>m.kind===k);return ms.length?`<div class="mgrp">${esc(n)}</div>${ms.map(row).join("")}`:""}).join("");
+  const groups=MORDER.map(k=>list.filter(m=>m.kind===k).map(row).join("")).join("");
   const kinds=KADD.filter(([k])=>!(type==="in"&&(k==="credit"||k==="standing")));
   const add=methAdd?`<div class="madd-form"><select id="maKind" aria-label="סוג">${kinds.map(([k,n])=>`<option value="${k}">${n}</option>`).join("")}</select>
     <input id="maName" placeholder="שם, למשל: ויזה כאל, BuyMe"><input id="maBal" inputmode="decimal" placeholder="כמה יש בו עכשיו (₪)" hidden>
@@ -728,7 +729,7 @@ function fillNoteList(q){
 function openNoteList(all){noteFilterAll=all;fillNoteList(all?"":$("fNote").value.trim());$("noteList").hidden=false;$("fNote").setAttribute("aria-expanded","true");$("noteArrow").classList.add("open")}
 function closeNoteList(){$("noteList").hidden=true;$("fNote").setAttribute("aria-expanded","false");$("noteArrow").classList.remove("open")}
 function rememberNote(n){n=(n||"").trim();if(!n)return;S.notes=[n].concat((S.notes||[]).filter(x=>x!==n)).slice(0,60)}
-function openAdd(t,m){closeNoteList();giftMode=false;methOpen=false;methAdd=false;methAsk=null;type=t||"out";selSub=null;selMeth=m||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
+function openAdd(t,m){closeNoteList();giftMode=false;methOpen=false;methAdd=false;methAsk=null;type=t||"out";selSub=null;selMeth=m||((t||"out")==="out"&&(liveMethods("credit")[0]||{}).id)||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
 
 /* ---------- toast ---------- */
 let tt,undoFn=null;
