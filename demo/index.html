@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket – דמו</title>
-<meta name="pocket-version" content="20261130220237">
+<meta name="pocket-version" content="20261130220346">
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#3a4bff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -601,8 +601,8 @@ function renderMonth(){
   const barRow=(name,v,b,sub)=>{
     if(b){const r=v/b;return`<div class="crow${sub?" sub":""}"><span>${esc(name)}</span><span class="bar"><i class="${lvl(r)}" style="width:${Math.min(100,r*100)}%"></i></span><span class="num${r>1?" cout":""}">${money(v)} / ${money(b)}</span></div>`}
     return`<div class="crow${sub?" sub":""}"><span>${esc(name)}</span><span class="bar"><i class="plain" style="width:${v/max*100}%"></i></span><span class="num">${money(v)}</span></div>`};
-  $("catWrap").hidden=!rows.length&&!(S.totalBudget>0);
-  $("catBars").innerHTML=(S.totalBudget>0?`<div style="margin-bottom:8px;font-weight:700">${barRow("תקציב כללי",exp,S.totalBudget)}</div>`:"")+rows.map(([c,v])=>{
+  $("catWrap").hidden=false;
+  $("catBars").innerHTML=!rows.length&&!(S.totalBudget>0)?`<p class="note" style="margin:4px 0 0">עוד אין הוצאות בתקופה הזאת.</p>`:(S.totalBudget>0?`<div style="margin-bottom:8px;font-weight:700">${barRow("תקציב כללי",exp,S.totalBudget)}</div>`:"")+rows.map(([c,v])=>{
     const s={};items.filter(x=>x.type==="out"&&x.cat===c&&x.sub).forEach(x=>s[x.sub]=(s[x.sub]||0)+x.amount);
     for(const k in S.subBudgets){const[kc,ks]=k.split("|");if(kc===c&&S.subBudgets[k]>0&&!(ks in s))s[ks]=0}
     return barRow(c,v,S.budgets[c])+Object.entries(s).sort((a,b)=>b[1]-a[1]).map(([k,sv])=>barRow(k,sv,S.subBudgets[c+"|"+k],true)).join("")}).join("");
