@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket – דמו</title>
-<meta name="pocket-version" content="20261130222336">
+<meta name="pocket-version" content="20261130222625">
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#3a4bff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -143,6 +143,7 @@ td.r,th.r{text-align:end}
 .mopt{flex:1;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:start;border:0;border-radius:0;background:transparent;min-height:46px;padding:6px 14px}
 .mopt small{color:var(--mut)}
 .mopt[aria-pressed=true]{background:var(--violet);color:var(--violetI);font-weight:700}
+.mmv{width:36px;min-height:44px;border:0;background:transparent;color:var(--acc);padding:0;flex:none;font-size:13px}.mmv:disabled{opacity:.2}
 .mdel{width:44px;min-height:44px;border:0;background:transparent;color:var(--mut);padding:0;flex:none}
 .mrow2.ask{gap:8px;padding:6px 14px;background:color-mix(in srgb,var(--out) 8%,transparent)}.mrow2.ask span{flex:1;font-size:14px}.mrow2.ask button{min-height:38px;padding:4px 12px}
 .madd{display:block;width:calc(100% - 24px);margin:8px 12px 0;border:1px dashed var(--line);color:var(--acc);background:transparent;font-weight:700}
@@ -330,6 +331,7 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
   </div>
   <label for="fAmt">סכום (₪)</label>
   <input id="fAmt" class="amt" inputmode="decimal" placeholder="0" required>
+  <label for="fDate">תאריך</label><input id="fDate" type="date" required>
   <p class="note" id="atmNote" hidden>משיכה יורדת מהעו״ש ונכנסת לארנק המזומן. היא לא נחשבת הוצאה.</p>
   <div id="methBox"><span class="flabel" id="methLbl">איך שילמת?</span><div class="chips" id="fMeth"></div></div>
   <div id="catBox">
@@ -340,7 +342,6 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
     <p class="note" id="budNote"></p>
   </div>
   <div id="giftSel" hidden><label for="fGift">מאיזה גיפט קארד?</label><select id="fGift"></select><p class="note" id="giftNone" hidden>עוד אין גיפט קארדים. מוסיפים אותם בדף הבית, בכרטיס "גיפט קארדים".</p></div>
-  <label for="fDate">תאריך</label><input id="fDate" type="date" required>
   <label for="fNote">הערה (לא חובה)</label>
   <div class="combo"><input id="fNote" autocomplete="off" placeholder="כתבי או בחרי מהרשימה" role="combobox" aria-controls="noteList" aria-expanded="false"><button type="button" id="noteArrow" aria-label="פתיחת רשימת ההערות השמורות">▾</button><div class="combo-list" id="noteList" role="listbox" hidden></div></div><datalist id="noteDL"></datalist>
   <label class="check" id="fixedLbl" style="margin-top:16px"><input type="checkbox" id="fFixed"> חוזר כל חודש (הורדה / הכנסה קבועה)</label>
@@ -660,7 +661,7 @@ function catPanel(c){
   const btn=`<button type="button" class="combo-btn" id="catBtn" aria-expanded="${catOpen}"><span>${esc(selCat||"")}</span><span class="arr${catOpen?" open":""}">▾</span></button>`;
   if(!catOpen)return btn;
   const row=n=>catAsk===n?`<div class="mrow2 ask"><span>למחוק את ${esc(n)}?</span><button type="button" class="danger" data-cdelyes="${esc(n)}">מחיקה</button><button type="button" data-cdelno="1">ביטול</button></div>`
-    :`<div class="mrow2"><button type="button" class="mopt" data-cat="${esc(n)}" aria-pressed="${n===selCat}"><span>${esc(n)}</span></button>${c.length>1?`<button type="button" class="mdel" data-cdel="${esc(n)}" aria-label="מחיקת ${esc(n)}">✕</button>`:`<span class="mdel"></span>`}</div>`;
+    :`<div class="mrow2"><button type="button" class="mopt" data-cat="${esc(n)}" aria-pressed="${n===selCat}"><span>${esc(n)}</span></button><button type="button" class="mmv" data-cup="${esc(n)}" aria-label="העלאת ${esc(n)}" ${c.indexOf(n)===0?"disabled":""}>▲</button><button type="button" class="mmv" data-cdown="${esc(n)}" aria-label="הורדת ${esc(n)}" ${c.indexOf(n)===c.length-1?"disabled":""}>▼</button>${c.length>1?`<button type="button" class="mdel" data-cdel="${esc(n)}" aria-label="מחיקת ${esc(n)}">✕</button>`:`<span class="mdel"></span>`}</div>`;
   const add=catAddM?`<div class="madd-form"><input id="caName" placeholder="שם קטגוריה, למשל: מתנה"><div class="drow" style="margin-top:8px"><button type="button" class="pri" id="caSave" style="margin:0">הוספה</button><button type="button" id="caCancel">ביטול</button></div></div>`
     :`<button type="button" class="madd" id="catAddBtn">+ הוספת קטגוריה</button>`;
   return btn+`<div class="mpanel" role="listbox">${c.map(row).join("")}${add}</div>`;
@@ -1042,6 +1043,7 @@ $("fCats").onclick=e=>{const g=s=>e.target.closest(s);
   if(g("#catAddBtn")){catAddM=true;renderForm();setTimeout(()=>$("caName")&&$("caName").focus(),30);return}
   if(g("#caCancel")){catAddM=false;renderForm();return}
   if(g("#caSave")){const v=$("caName").value.trim();if(!v)return toast("צריך שם");if(!S.catsIn.includes(v)){S.catsIn.push(v);saveS()}selCat=v;catAddM=false;catOpen=false;renderForm();toast(`${v} נוספה ונבחרה`);return}
+  const mv=g("[data-cup]")||g("[data-cdown]");if(mv){const up=!!mv.dataset.cup,n=up?mv.dataset.cup:mv.dataset.cdown,L=S.catsIn,i=L.indexOf(n),j=up?i-1:i+1;if(i<0||j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];saveS();renderForm();const f=$("fCats").querySelector(`[data-${up?"cup":"cdown"}="${CSS.escape(n)}"]`);if(f&&!f.disabled)f.focus();return}
   const cd=g("[data-cdel]");if(cd){catAsk=cd.dataset.cdel;renderForm();return}
   if(g("[data-cdelno]")){catAsk=null;renderForm();return}
   const cy=g("[data-cdelyes]");if(cy){const n=cy.dataset.cdelyes,i=S.catsIn.indexOf(n);if(i<0||S.catsIn.length<2)return;S.catsIn.splice(i,1);if(selCat===n)selCat=S.catsIn[0];catAsk=null;saveS();renderForm();toast(`${n} נמחקה מהרשימה`,()=>{if(!S.catsIn.includes(n)){S.catsIn.splice(Math.min(i,S.catsIn.length),0,n);saveS()}renderForm()});return}
