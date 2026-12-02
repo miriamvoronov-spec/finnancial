@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261130233616">
+<meta name="pocket-version" content="20261202205956">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -76,6 +76,9 @@ details.cats summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
 .tx{display:grid;grid-template-columns:5px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:start;border:0;border-radius:10px;padding:9px 6px;background:transparent;min-height:56px}
 .tx:active,.tx:hover{background:var(--soft)}
 .tx .s{align-self:stretch;border-radius:3px}
+#list .tx{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#list .tx.dragging{background:var(--card,#fff);box-shadow:0 14px 30px rgba(40,30,90,.3);position:relative;z-index:5;outline:2px solid var(--acc);will-change:transform}
+body.dragmode{overscroll-behavior:none}body.dragmode #list{touch-action:none}
 .tx.in .s{background:var(--in)}.tx.out .s{background:var(--out)}.tx.atm .s{background:var(--acc)}
 .tx .t{font-weight:700}.tx .n{font-size:13px;color:var(--mut)}
 .amc{display:flex;flex-direction:column;align-items:flex-end;gap:1px}.rb{font-size:13px;color:var(--mut);font-weight:500}
@@ -488,7 +491,7 @@ function balances(){
   }
   return w;
 }
-function calItems(mk){return (month(mk).tx||[]).map((t,i)=>({...t,seq:1000+i})).concat(fixedOcc(mk,mk).map(x=>({...x,seq:0})))}
+function calItems(mk){return (month(mk).tx||[]).map((t,i)=>({...t,seq:t.ord??100000+i})).concat(fixedOcc(mk,mk).map(x=>({...x,seq:0})))}
 const byNewest=(a,b)=>b.date.localeCompare(a.date)||(b.seq||0)-(a.seq||0);
 const cyc=()=>Math.min(28,Math.max(1,(S&&S.cycleDay)||15));
 function periodOf(date){const[y,m,d]=date.split("-").map(Number),k=`${y}-${pad(m)}`;return d>=cyc()?k:addM(k,-1)}
@@ -588,7 +591,7 @@ function renderHome(){
 function runningBalances(){
   const w={bank:S.opening,cash:S.cashOpening};for(const m of S.methods)if(ownWallet(m))w[m.id]=m.opening||0;
   const ev=[];let last=mkOf(today());
-  for(const k in M){M[k].tx.forEach((x,i)=>ev.push({...x,seq:1000+i}));for(const x of M[k].tx)if(mkOf(x.date)>last)last=mkOf(x.date)}
+  for(const k in M){M[k].tx.forEach((x,i)=>ev.push({...x,seq:x.ord??100000+i}));for(const x of M[k].tx)if(mkOf(x.date)>last)last=mkOf(x.date)}
   const first=S.fixed.reduce((a,f)=>f.from&&mkOf(f.from)<a?mkOf(f.from):a,mkOf(S.openingDate));
   fixedOcc(first<last?first:last,addM(last,1)).forEach(x=>ev.push({...x,seq:0}));
   ev.sort((a,b)=>a.date.localeCompare(b.date)||(a.seq||0)-(b.seq||0));
@@ -645,7 +648,7 @@ function renderMonth(){
   if(!items.length){$("list").innerHTML=`<p class="empty">אין תנועות בתקופה ${esc(pName(mk))}. לחצי על "+ הוספה" למטה.</p>`;return}
   let last="",h="";
   for(const x of items){
-    if(x.date!==last){h+=`<div class="day">${esc(dName(x.date))}</div>`;last=x.date}
+    if(x.date!==last){h+=`<div class="day" data-date="${esc(x.date)}">${esc(dName(x.date))}</div>`;last=x.date}
     h+=txRow(x,t);
   }
   $("list").innerHTML=h;
@@ -1222,7 +1225,47 @@ $("txForm").onsubmit=e=>{
 $("q").oninput=renderSearch;
 $("goalList").onclick=e=>{const b=e.target.closest("[data-goal]");if(b)goalDetail(b.dataset.goal)};
 $("results").onclick=e=>$("list").onclick(e);
-$("list").onclick=e=>{const b=e.target.closest(".tx");if(!b)return;const id=b.dataset.id;if(id.startsWith("f:"))editOcc(b.dataset.mk,id.split(":")[1]);else editTx(b.dataset.mk,id)};
+let dragJust=false,dragOn=null,lastPY=0;
+document.addEventListener("touchmove",e=>{if(dragOn)e.preventDefault()},{passive:false});
+$("list").addEventListener("contextmenu",e=>{if(e.target.closest(".tx"))e.preventDefault()});
+$("list").addEventListener("pointerdown",e=>{const b=e.target.closest(".tx");if(!b||e.button>0)return;
+  const sx=e.clientX,sy=e.clientY;lastPY=sy;let tm=setTimeout(()=>{tm=null;if(b.dataset.id.startsWith("f:")){toast("הוראת קבע לא נגררת – אפשר לשנות לה תאריך בעריכה");off();return}startDrag(b,lastPY)},450);
+  const mv=ev=>{lastPY=ev.clientY;if(tm&&Math.hypot(ev.clientX-sx,ev.clientY-sy)>8){clearTimeout(tm);tm=null;off()}};
+  const up=()=>{if(tm)clearTimeout(tm);off()};
+  function off(){removeEventListener("pointermove",mv);removeEventListener("pointerup",up);removeEventListener("pointercancel",up)}
+  addEventListener("pointermove",mv);addEventListener("pointerup",up);addEventListener("pointercancel",up)});
+function startDrag(b,startY){
+  const list=$("list");dragOn=b;b.classList.add("dragging");document.body.classList.add("dragmode");navigator.vibrate&&navigator.vibrate(25);
+  const grab=startY-b.getBoundingClientRect().top;let lastY=startY,raf=0,scr=0;
+  const org=()=>{const op=b.offsetParent||document.body;return op.getBoundingClientRect().top+op.clientTop};
+  const place=()=>{const top=org()+b.offsetTop;b.style.transform=`translateY(${lastY-grab-top}px) scale(1.02)`};
+  const step=()=>{raf=0;const y=lastY,o=org(),py=y-o;
+    const els=[...list.children].filter(x=>x!==b&&(x.classList.contains("tx")||x.classList.contains("day")));
+    let nx=els.find(x=>py<x.offsetTop+x.offsetHeight/2)||null;if(nx===els[0])nx=els[1]||null;
+    if(b.nextElementSibling!==nx&&!(nx===null&&b===list.lastElementChild)){
+      const old=new Map(els.map(x=>[x,x.getBoundingClientRect().top]));list.insertBefore(b,nx);
+      els.forEach(x=>{const d=old.get(x)-x.getBoundingClientRect().top;if(Math.abs(d)>.5){x.style.transition="none";x.style.transform=`translateY(${d}px)`;x.getBoundingClientRect();x.style.transition="transform .2s cubic-bezier(.2,.8,.2,1)";x.style.transform=""}})}
+    place()};
+  const autoscroll=()=>{const y=lastY,v=y<90?-Math.min(16,(90-y)/4+2):y>innerHeight-120?Math.min(16,(y-innerHeight+120)/4+2):0;if(v){scrollBy(0,v);if(!raf)raf=requestAnimationFrame(step);scr=requestAnimationFrame(autoscroll)}else scr=0};
+  b.style.transition="box-shadow .15s";place();
+  const mv=e=>{e.preventDefault();lastY=e.clientY;if(!raf)raf=requestAnimationFrame(step);if(!scr)scr=requestAnimationFrame(autoscroll)};
+  const end=e=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",end);removeEventListener("pointercancel",end);
+    cancelAnimationFrame(raf);cancelAnimationFrame(scr);raf=scr=0;
+    dragOn=null;dragJust=true;setTimeout(()=>dragJust=false,450);document.body.classList.remove("dragmode");
+    b.style.transition="transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s";b.style.transform="";b.classList.remove("dragging");
+    let h=b.previousElementSibling;while(h&&!h.classList.contains("day"))h=h.previousElementSibling;
+    setTimeout(()=>{if(!h)return render();applyDrag(b,h)},190)};
+  addEventListener("pointermove",mv,{passive:false});addEventListener("pointerup",end);addEventListener("pointercancel",end)}
+function applyDrag(b,h){
+  const id=b.dataset.id,omk=b.dataset.mk,date=h.dataset.date,nm=mkOf(date);const src=month(omk).tx,i=src.findIndex(x=>x.id===id);if(i<0)return render();
+  const snap={[omk]:JSON.stringify(month(omk).tx),[nm]:JSON.stringify(month(nm).tx)};
+  const t=src[i],od=t.date,changed=od!==date;
+  if(changed){src.splice(i,1);t.date=date;month(nm).tx.push(t)}
+  const sec=[];let el=h.nextElementSibling;while(el&&!el.classList.contains("day")){if(el.classList.contains("tx")&&!el.dataset.id.startsWith("f:"))sec.push(el.dataset.id);el=el.nextElementSibling}
+  const L=month(nm).tx;sec.forEach((sid,k)=>{const o=L.find(x=>x.id===sid);if(o)o.ord=1000+(sec.length-k)});
+  saveM(nm);if(omk!==nm)saveM(omk);render();
+  toast(changed?`התנועה הועברה ל־${dName(date)}`:"הסדר עודכן",()=>{for(const k in snap){month(k).tx=JSON.parse(snap[k]);saveM(k)}render()})}
+$("list").onclick=e=>{if(dragJust){dragJust=false;return}const b=e.target.closest(".tx");if(!b)return;const id=b.dataset.id;if(id.startsWith("f:"))editOcc(b.dataset.mk,id.split(":")[1]);else editTx(b.dataset.mk,id)};
 $("prevM").onclick=()=>{viewM=addM(viewM,-1);renderMonth()};
 $("nextM").onclick=()=>{viewM=addM(viewM,1);renderMonth()};
 $("navAdd").onclick=()=>openAdd("out");$("navSet").onclick=settings;
