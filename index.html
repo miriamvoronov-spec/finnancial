@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261202205956">
+<meta name="pocket-version" content="20261205213208">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -155,6 +155,11 @@ td.r,th.r{text-align:end}
 .mopt[aria-pressed=true]{background:var(--violet);color:var(--violetI);font-weight:700}
 .mmv{width:36px;min-height:44px;border:0;background:transparent;color:var(--acc);padding:0;flex:none;font-size:13px}.mmv:disabled{opacity:.2}
 .mmv.med{color:var(--mut);font-size:15px}.madd-form.erow{padding:8px 12px;background:var(--soft)}
+.via{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.vopt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;padding:10px 12px;border-radius:12px;border:0;background:light-dark(#e3f8f6,#12302f);color:light-dark(#0e6f76,#7ee6dc);min-height:58px;transition:background .15s,color .15s}
+.vopt b{font-size:15px;font-weight:700}.vopt small{color:inherit;opacity:.85;font-size:12.5px}
+.vopt[aria-pressed=true]{background:linear-gradient(135deg,#2dd4bf,#0891b2);color:#fff}.vopt[aria-pressed=true] small{opacity:.9}
+#viaBox{margin-top:10px}
 .combo-btn .ph,.mopt .ph{color:var(--mut);font-weight:500}
 .mdel{width:44px;min-height:44px;border:0;background:transparent;color:var(--mut);padding:0;flex:none}
 .mrow2.ask{gap:8px;padding:6px 14px;background:color-mix(in srgb,var(--out) 8%,transparent)}.mrow2.ask span{flex:1;font-size:14px}.mrow2.ask button{min-height:38px;padding:4px 12px}
@@ -348,7 +353,8 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
   <input id="fAmt" class="amt" inputmode="decimal" placeholder="0" required>
   <label for="fDate">תאריך</label><input id="fDate" type="date" required>
   <p class="note" id="atmNote" hidden>משיכה יורדת מהעו״ש ונכנסת לארנק המזומן. היא לא נחשבת הוצאה.</p>
-  <div id="methBox"><span class="flabel" id="methLbl">איך שילמת?</span><div class="chips" id="fMeth"></div></div>
+  <div id="methBox"><span class="flabel" id="methLbl">איך שילמת?</span><div class="chips" id="fMeth"></div>
+    <div id="viaBox" hidden><span class="flabel" id="viaLbl">מאיפה יצא הכסף?</span><div class="via" id="fVia"></div></div></div>
   <div id="catBox">
     <span class="flabel">קטגוריה</span><div class="chips" id="fCats"></div>
     <div class="inrow" id="catAdd" hidden><input id="newCat" placeholder="שם קטגוריה חדשה"><button type="button" id="addCat">הוספה</button></div>
@@ -400,7 +406,7 @@ const parseAmt=v=>{const n=parseFloat(String(v).replace(/[^\d.\-]/g,""));return 
 const clone=o=>JSON.parse(JSON.stringify(o));
 
 let S=null,M={},store=null,col=null,loaded=false,view="home";
-let type="out",selMeth="bank",selCat=null,selSub=null,viewM=null,subCat=null,trendN=6;
+let selVia=null;let type="out",selMeth="bank",selCat=null,selSub=null,viewM=null,subCat=null,trendN=6;
 const LS="kesef-v1";
 
 /* ---------- storage ---------- */
@@ -431,7 +437,7 @@ function normalize(){
 const meth=id=>S.methods.find(m=>m.id===id);
 const methodOf=t=>meth(t.method||(t.acct==="cash"?"cash":"bank"))||meth("bank");
 const ownWallet=m=>m.kind==="gift"||m.kind==="app";
-const walletOf=t=>{const m=methodOf(t);return m.kind==="cash"?"cash":ownWallet(m)?m.id:"bank"};
+const walletOf=t=>{const m=methodOf(t);if(t.via&&m.kind==="app"&&t.type==="out")return"bank";return m.kind==="cash"?"cash":ownWallet(m)?m.id:"bank"};
 const liveMethods=k=>S.methods.filter(m=>!m.hidden&&(!k||m.kind===k));
 
 /* ---------- calculations ---------- */
@@ -606,7 +612,7 @@ let RB={};
 function rbLabel(x){const r=RB[x.id];if(!r)return"";const name=r.k==="bank"?"":r.k==="cash"?"מזומן ":((meth(r.k)||{}).name||"")+" ";return`<span class="rb">${name?esc(name.trim())+": ":""}<span class="num">${money(r.v)}</span></span>`}
 function txRow(x,t){
   const fut=x.date>t,m=x.type==="atm"?null:methodOf(x);
-  return `<button type="button" class="tx ${x.type}${fut?" future":""}" data-id="${esc(x.id)}" data-mk="${esc(x.mk||mkOf(x.date))}"><span class="s"></span><span><span class="t">${x.type==="atm"?ATM:esc(x.cat)+(x.sub?` · ${esc(x.sub)}`:"")}</span>${x.fixed?`<span class="badge fx">קבוע</span>`:""}${x.inst?`<span class="badge inst">תשלום ${x.inst.k}/${x.inst.n}</span>`:""}${fut?`<span class="badge">צפוי</span>`:""}<br><span class="n">${[m&&m.id!=="bank"?m.name:"",x.note,x.what].filter(Boolean).map(esc).join(" · ")}</span></span><span class="amc"><span class="a num">${x.type==="in"?"+":x.type==="atm"?"⇄ ":"−"}${money(x.amount)}</span>${rbLabel(x)}</span></button>`;
+  return `<button type="button" class="tx ${x.type}${fut?" future":""}" data-id="${esc(x.id)}" data-mk="${esc(x.mk||mkOf(x.date))}"><span class="s"></span><span><span class="t">${x.type==="atm"?ATM:esc(x.cat)+(x.sub?` · ${esc(x.sub)}`:"")}</span>${x.fixed?`<span class="badge fx">קבוע</span>`:""}${x.inst?`<span class="badge inst">תשלום ${x.inst.k}/${x.inst.n}</span>`:""}${fut?`<span class="badge">צפוי</span>`:""}<br><span class="n">${[m&&m.id!=="bank"?m.name+(x.via&&meth(x.via)&&x.type==="out"?" ← "+meth(x.via).name:""):"",x.note,x.what].filter(Boolean).map(esc).join(" · ")}</span></span><span class="amc"><span class="a num">${x.type==="in"?"+":x.type==="atm"?"⇄ ":"−"}${money(x.amount)}</span>${rbLabel(x)}</span></button>`;
 }
 function renderSearch(){
   RB=runningBalances();
@@ -742,6 +748,12 @@ function methChips(){
   if(!list.some(m=>m.id===selMeth))selMeth="bank";
   const sel=meth(selMeth);giftMode=!!sel&&sel.kind==="gift";
   const w=balances(),hasBal=m=>m.kind==="cash"||ownWallet(m),bal=m=>m.kind==="cash"?w.cash:(w[m.id]||0);
+  {const isApp=type==="out"&&sel&&sel.kind==="app",cards=liveMethods("credit");$("viaBox").hidden=!isApp;
+   if(!isApp)selVia=null;else{if(selVia&&!cards.some(c=>c.id===selVia))selVia=null;
+    $("viaLbl").textContent=`איך שילמת ב${sel.name}?`;
+    $("fVia").innerHTML=`<button type="button" class="vopt" data-via="" aria-pressed="${!selVia}"><b>מהיתרה ב${esc(sel.name)}</b><small class="num">${money(bal(sel))}</small></button>`
+     +(cards.length?cards.map(c=>`<button type="button" class="vopt" data-via="${esc(c.id)}" aria-pressed="${selVia===c.id}"><b>מ${esc(c.name)}</b><small>דרך ${esc(sel.name)}</small></button>`).join("")
+       :`<p class="note" style="margin:4px 0 0">כדי לשלם מכרטיס אשראי דרך ${esc(sel.name)}, צריך להוסיף כרטיס אשראי ברשימה למעלה.</p>`)}}
   $("giftSel").hidden=!giftMode||type==="atm";
   $("fGift").hidden=!gifts.length;$("giftNone").hidden=!!gifts.length;
   $("fGift").innerHTML=gifts.map(g=>`<option value="${esc(g.id)}" ${g.id===selMeth?"selected":""}>${esc(g.name)} – יתרה ${money(w[g.id]||0)}</option>`).join("");
@@ -824,7 +836,7 @@ function openPurList(all){purAll=all;fillPurList(all?"":$("fPur").value.trim());
 function closePurList(){$("purList").hidden=true;$("fPur").setAttribute("aria-expanded","false");$("purArrow").classList.remove("open")}
 function rememberPur(n){n=(n||"").trim();if(!n)return;if(S.purHide)S.purHide=S.purHide.filter(x=>x!==n);S.purs=[n].concat((S.purs||[]).filter(x=>x!==n)).slice(0,60)}
 function rememberNote(n){n=(n||"").trim();if(!n)return;if(S.noteHide)S.noteHide=S.noteHide.filter(x=>x!==n);S.notes=[n].concat((S.notes||[]).filter(x=>x!==n)).slice(0,60)}
-function openAdd(t,m){closeNoteList();closePurList();purEdit=null;giftMode=false;methOpen=false;methAdd=false;methAsk=null;catOpen=false;catAddM=false;catAsk=null;oAsk=null;subOpen=false;subAddM=false;edKey=null;noteEdit=null;type=t||"out";selSub=null;selMeth=m||((t||"out")==="out"&&(liveMethods("credit")[0]||{}).id)||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fPur").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
+function openAdd(t,m){selVia=null;closeNoteList();closePurList();purEdit=null;giftMode=false;methOpen=false;methAdd=false;methAsk=null;catOpen=false;catAddM=false;catAsk=null;oAsk=null;subOpen=false;subAddM=false;edKey=null;noteEdit=null;type=t||"out";selSub=null;selMeth=m||((t||"out")==="out"&&(liveMethods("credit")[0]||{}).id)||"bank";$("fInst").checked=false;$("fN").value=3;$("fDate").value=today();$("fAmt").value="";$("fNote").value="";$("fPur").value="";$("fFixed").checked=false;$("fixBox").hidden=true;$("catAdd").hidden=true;$("subAdd").hidden=true;renderForm();$("addDlg").showModal();setTimeout(()=>$("fAmt").focus(),50)}
 
 /* ---------- toast ---------- */
 let tt,undoFn=null;
@@ -851,6 +863,7 @@ function editTx(mk,id){
   <div ${atm?"hidden":""}><label>סוג</label><select id="eT"><option value="out" ${t.type==="out"?"selected":""}>הוצאה</option><option value="in" ${t.type==="in"?"selected":""}>הכנסה</option></select></div>
   <label>סכום</label><input id="eA" class="amt" inputmode="decimal" value="${t.amount}">
   <div ${atm?"hidden":""}><label>אמצעי תשלום</label><select id="eW">${methOptions(methodOf(t).id)}</select>
+  <div id="eVB" hidden><label>מאיפה יצא הכסף?</label><select id="eV"></select></div>
   <label>קטגוריה</label><select id="eC">${catOptions(atm?"out":t.type,t.cat)}</select>
   <label>תת־קטגוריה</label><select id="eU">${subOptions(t.cat,t.sub)}</select></div>
   <label>תאריך</label><input id="eD" type="date" value="${esc(t.date)}">
@@ -858,12 +871,15 @@ function editTx(mk,id){
   <div id="eWB" ${t.type==="out"?"":"hidden"}><label>פירוט</label><input id="eWh" list="purDL" autocomplete="off" value="${esc(t.what||"")}"></div>
   <div class="drow"><button type="button" class="pri" id="eS" style="margin:0">שמירה</button><button type="button" class="danger" id="eX">מחיקה</button></div>${t.inst?`<p class="note">תשלום ${t.inst.k} מתוך ${t.inst.n} · מחיר מלא ${money(t.inst.total)}</p><div class="drow"><button type="button" class="danger" id="eXA">מחיקת כל ${t.inst.n} התשלומים</button></div>`:""}`,el=>{
     if(t.inst)pick(el,"#eXA").onclick=()=>{const g=t.inst.g,saved={};for(const k in M){const b=M[k].tx.length;const keep=M[k].tx.filter(x=>!(x.inst&&x.inst.g===g));if(keep.length!==b){saved[k]=M[k].tx;M[k].tx=keep;saveM(k)}}close();render();toast("כל התשלומים נמחקו",()=>{for(const k in saved){M[k].tx=saved[k];saveM(k)}render()})};
+    const vUp=()=>{const m=meth(pick(el,"#eW").value),ok=m&&m.kind==="app"&&pick(el,"#eT").value==="out",cards=liveMethods("credit"),cur=pick(el,"#eV").value||t.via||"";pick(el,"#eVB").hidden=!ok;
+      if(ok)pick(el,"#eV").innerHTML=`<option value="">מהיתרה ב${esc(m.name)}</option>`+cards.map(c=>`<option value="${esc(c.id)}" ${c.id===cur?"selected":""}>מ${esc(c.name)} דרך ${esc(m.name)}</option>`).join("")};
+    vUp();pick(el,"#eW").addEventListener("change",vUp);pick(el,"#eT").addEventListener("change",vUp);
     pick(el,"#eT").onchange=e=>{const o=e.target.value==="out";pick(el,"#eWB").hidden=!o;pick(el,"#eNL").textContent=o?"שם העסק":"הערה";pick(el,"#eC").innerHTML=catOptions(e.target.value,t.cat);pick(el,"#eU").innerHTML=subOptions(pick(el,"#eC").value)};
     pick(el,"#eC").onchange=e=>pick(el,"#eU").innerHTML=subOptions(e.target.value);
     pick(el,"#eS").onclick=()=>{
       const a=parseAmt(pick(el,"#eA").value),d=pick(el,"#eD").value;if(!(a>0)||!d)return toast("צריך סכום ותאריך");
       const note=pick(el,"#eN").value.trim();if(note){rememberNote(note);saveS()}
-      const nt=atm?{...t,amount:a,date:d,note}:{...t,type:pick(el,"#eT").value,method:pick(el,"#eW").value,amount:a,cat:pick(el,"#eC").value,sub:pick(el,"#eU").value,date:d,note};
+      const nt=atm?{...t,amount:a,date:d,note}:{...t,type:pick(el,"#eT").value,method:pick(el,"#eW").value,via:pick(el,"#eVB").hidden?undefined:(pick(el,"#eV").value||undefined),amount:a,cat:pick(el,"#eC").value,sub:pick(el,"#eU").value,date:d,note};if(!nt.via)delete nt.via;
       if(!atm){const w=pick(el,"#eWh").value.trim();if(nt.type==="out"&&w){nt.what=w;rememberPur(w);saveS()}else delete nt.what}
       delete nt.acct;
       month(mk).tx=month(mk).tx.filter(x=>x.id!==id);const nm=mkOf(d);month(nm).tx.push(nt);
@@ -1119,7 +1135,7 @@ $("fMeth").onclick=e=>{
   const d=g("[data-del]");if(d){methAsk=d.dataset.del;renderForm();return}
   if(g("[data-delno]")){methAsk=null;renderForm();return}
   const y=g("[data-delyes]");if(y){const m=meth(y.dataset.delyes);m.hidden=true;if(selMeth===m.id)selMeth="bank";methAsk=null;saveS();renderForm();render();toast(`${m.name} נמחק מהרשימה`,()=>{delete m.hidden;saveS();renderForm();render()});return}
-  const b=g("[data-meth]");if(!b)return;selMeth=b.dataset.meth;methOpen=false;const m=meth(selMeth);
+  const b=g("[data-meth]");if(!b)return;selMeth=b.dataset.meth;methOpen=false;const m=meth(selMeth);selVia=m&&m.kind==="app"?((S.viaPref||{})[m.id]||null):null;
   if(m&&m.kind==="standing"&&type==="out"&&!$("fFixed").checked){$("fFixed").checked=true;$("fInst").checked=false;$("fixBox").hidden=false;if(!$("fDay").value)$("fDay").value=+$("fDate").value.slice(8)||1}
   renderForm()};
 $("fMeth").addEventListener("change",e=>{if(e.target.id==="maKind")$("maBal").hidden=!["app","gift"].includes(e.target.value)});
@@ -1187,6 +1203,7 @@ $("purList").onclick=e=>{e.stopPropagation();const g=s=>e.target.closest(s),re=(
   if(b=g("[data-pdel]")){const o=purShown[+b.dataset.pdel];S.purHide=S.purHide||[];if(!S.purHide.includes(o))S.purHide.push(o);saveS();re();toast(`"${o}" נמחק מהרשימה`,()=>{S.purHide=S.purHide.filter(x=>x!==o);saveS();re()});return}
   b=g("[data-pur]");if(!b)return;$("fPur").value=b.dataset.pur;closePurList()};
 $("purList").addEventListener("keydown",e=>{if(e.target.id==="peVal"&&e.key==="Enter"){e.preventDefault();e.stopPropagation();const s=$("purList").querySelector("[data-psave]");s&&s.click()}});
+$("fVia").onclick=e=>{const b=e.target.closest("[data-via]");if(!b)return;selVia=b.dataset.via||null;S.viaPref=S.viaPref||{};S.viaPref[selMeth]=selVia;saveS();renderForm()};
 $("fGift").onchange=()=>{selMeth=$("fGift").value;renderForm()};
 $("addClose").onclick=()=>$("addDlg").close();
 $("fSubmit").onclick=e=>$("txForm").onsubmit(e);
@@ -1194,7 +1211,7 @@ $("txForm").onsubmit=e=>{
   e.preventDefault();const a=parseAmt($("fAmt").value),d=$("fDate").value;
   if(!(a>0))return toast("הכניסי סכום");if(!d)return toast("בחרי תאריך");
   
-  const note=$("fNote").value.trim(),mk=mkOf(d),W=type==="out"&&$("fPur").value.trim()?{what:$("fPur").value.trim()}:{};let msg,cls="";
+  const note=$("fNote").value.trim(),mk=mkOf(d),W=type==="out"&&$("fPur").value.trim()?{what:$("fPur").value.trim()}:{};if(type==="out"&&selVia&&(meth(selMeth)||{}).kind==="app")W.via=selVia;let msg,cls="";
   if(note){rememberNote(note);saveS()}if(W.what){rememberPur(W.what);saveS()}
   if(type==="atm"){month(mk).tx.push({id:uid8(),type:"atm",amount:a,cat:ATM,date:d,note});saveM(mk);msg=`נרשמה משיכה של ${money(a)} – עברה למזומן`}
   else if($("fFixed").checked){
