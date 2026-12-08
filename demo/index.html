@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket – דמו</title>
-<meta name="pocket-version" content="20261208210415">
+<meta name="pocket-version" content="20261208211058">
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#3a4bff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1121,6 +1121,12 @@ function themeDlg(){
     el.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{S.theme=b.dataset.th;saveS();render();themeDlg()});
   },settings);
 }
+/* reset: clears entries, balances, fixed items, budgets, goals, debts and statuses; keeps names, methods, categories, settings and the account */
+function resetEntries(){
+  M={};S.opening=0;S.cashOpening=0;S.openingDate=today();S.fixed=[];S.budgets={};S.subBudgets={};S.goals=[];S.debts=[];
+  (S.methods||[]).forEach(m=>{if(m.opening!=null)m.opening=0});
+  saveLocal();
+}
 function accountDlg(){
   const A=ACCT||{email:"",drive:"",driveOn:false};
   dialog("חשבון וגיבוי",`<p class="note">המייל והסיסמה נשמרים במכשיר הזה בלבד. הנתונים לא מסתנכרנים בין מכשירים.</p>
@@ -1129,13 +1135,14 @@ function accountDlg(){
   <p class="note" id="gStatus">${A.driveOn?`מחובר. הגיבוי נשמר בדרייב של ${esc(A.drive)}`:"עוד לא מחובר לדרייב"}</p>
   <div class="drow"><button type="button" class="pri" id="gConnect" style="margin:0">${A.driveOn?"שמירת חשבון הגיבוי":"חיבור לגוגל דרייב"}</button><button type="button" id="gBackup" ${A.driveOn?"":"disabled"}>גיבוי עכשיו לדרייב</button></div>
   <div class="drow" style="margin-top:18px"><button type="button" class="danger" id="acReset">איפוס חשבון והתחלה מחדש</button></div>
-  <div id="acConfirm" hidden><p class="note" style="color:var(--out)">כל הנתונים במכשיר יימחקו: התנועות, היתרות, ההגדרות והנעילה. אחרי זה תחזרי למסך ההתחלה. אי אפשר לבטל את זה.</p><div class="drow"><button type="button" class="danger" id="acYes">כן, למחוק הכול ולהתחיל מחדש</button><button type="button" id="acNo">ביטול</button></div></div>`,el=>{
+  <p class="note">גיבוי יומי לדרייב ב־00:00 של ${esc(A.drive||A.email)}. ${A.driveOn?`גיבוי אחרון: ${A.lastBk?esc(A.lastBk):"עוד לא בוצע"}`:"כדי שהגיבוי יפעל צריך לחבר את הדרייב קודם."}</p>
+  <div id="acConfirm" hidden><p class="note" style="color:var(--out)">ימחקו כל התנועות, ההוצאות וההכנסות, כל היתרות, הקבועים, התקציבים, היעדים, החובות והסטטוסים והגרפים שנובעים מהם. נשארים: אמצעי התשלום, הקטגוריות והתת־קטגוריות, ההגדרות, החשבון והנעילה. אי אפשר לבטל את זה.</p><div class="drow"><button type="button" class="danger" id="acYes">כן, לאפס את הנתונים</button><button type="button" id="acNo">ביטול</button></div></div>`,el=>{
     pick(el,"#gConnect").onclick=()=>{const v=pick(el,"#gEmail").value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return toast("הכניסי מייל של חשבון גוגל");
       ACCT.drive=v;ACCT.driveOn=true;saveAcct();toast("חשבון הגיבוי נשמר");accountDlg()};
-    pick(el,"#gBackup").onclick=()=>toast(`הגיבוי נשמר בדרייב של ${ACCT.drive}`);
+    pick(el,"#gBackup").onclick=()=>{ACCT.lastBk=today();saveAcct();toast(`הגיבוי נשמר בדרייב של ${ACCT.drive}`);accountDlg()};
     pick(el,"#acReset").onclick=()=>{pick(el,"#acConfirm").hidden=false};
     pick(el,"#acNo").onclick=()=>{pick(el,"#acConfirm").hidden=true};
-    pick(el,"#acYes").onclick=()=>{try{localStorage.removeItem(LS);localStorage.removeItem(LK);localStorage.removeItem(ACK)}catch(e){}location.reload()};
+    pick(el,"#acYes").onclick=()=>{resetEntries();toast("הנתונים אופסו. הקטגוריות ואמצעי התשלום נשארו");close();render()};
   },settings);
 }
 const GO={account:accountDlg,wallets:walletsDlg,cycle:cycleDlg,mail:mailDlg,lock:lockDlg,backup:backupDlg,goals,debts,theme:themeDlg,methods,cats:manageCats,budgets,fixed:listFixed,bal:setBal,name:rename,settings,tx:()=>show("tx"),trends:()=>show("trends")};
