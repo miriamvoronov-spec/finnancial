@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket – דמו</title>
-<meta name="pocket-version" content="20261208205646">
+<meta name="pocket-version" content="20261208210415">
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#3a4bff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1491,6 +1491,7 @@ function finish(note){loaded=true;storeNote=note;show(location.hash.slice(1)||"h
 loadLocal();
 /* demo only: open with sample data when the demo is empty */
 if(!S){
+  if(!ACCT){ACCT={email:"demo@pocket.app",salt:"AAECAwQFBgcICQoLDA0ODw==",hash:"2djVZ1IFHfOtDovAmu6FU9izlCc6ZnkYOxuu3Wvg4A4=",drive:"demo@pocket.app",driveOn:false};saveAcct()}
   const pS=periodRange(periodOf(today()))[0],t=today(),at=n=>{const d=addDays(pS,n);return d>t?t:d};
   const m=clone(DEF_METHODS);m.push({id:"gift_demo",kind:"gift",name:"BuyMe",opening:200});
   S={appName:"Pocket",userName:"דוגמה",opening:5000,cashOpening:300,openingDate:pS,catsIn:DEF_IN.slice(),catsOut:DEF_OUT.slice(),subs:clone(DEF_SUBS),budgets:{"סופר":1500,"בילויים":800},subBudgets:{},fixed:[{id:"fx_el",type:"out",method:"standing",amount:250,cat:"חשמל",sub:"",day:+addDays(pS,4).slice(8),name:"חברת החשמל",from:pS},{id:"fx_rent",type:"out",method:"standing",amount:3500,cat:"שכר דירה",sub:"",day:10,name:"שכר דירה",from:pS}],methods:m,goals:[{id:"g1",name:"טיסה ליוון",target:3000,saved:600,by:"",log:[]}],debts:[],notes:[],theme:"auto",totalBudget:0,cycleDay:15};
@@ -1499,7 +1500,21 @@ if(!S){
   saveLocal();
 }
 let skipLock=false;try{skipLock=sessionStorage.getItem("pocket-skip-lock")==="1";sessionStorage.removeItem("pocket-skip-lock")}catch(e){}
-if(LOCK&&!skipLock)showLock();
+/* every opening asks for the email password set at the start (not after an auto-update reload) */
+function showAcLogin(){
+  locked=true;let el=$("lock");if(!el){el=document.createElement("div");el.id="lock";el.setAttribute("role","dialog");el.setAttribute("aria-label","כניסה");document.body.appendChild(el)}
+  el.hidden=false;const name=S&&S.userName?", "+esc(S.userName):"";
+  el.innerHTML=`<div class="lkLogo">${LOGO}</div><h2>שלום${name}</h2><p id="lkMsg">הקלידי את הסיסמה שהגדרת ב־${esc(ACCT.email)}</p><div id="lkBody"><form id="lkF" class="lkForm"><input type="password" id="lkP" autocomplete="current-password" aria-label="סיסמה"><button type="button" id="lkGo">כניסה</button></form></div><button type="button" class="lockLink" id="lkForgot">שכחתי</button>`;
+  const msg=el.querySelector("#lkMsg"),inp=el.querySelector("#lkP");
+  const tryIt=async()=>{const salt=Uint8Array.from(atob(ACCT.salt),c=>c.charCodeAt(0));
+    if(await pwHash(inp.value,salt)===ACCT.hash){unlock();if(LOCK)showLock();return}
+    msg.textContent="הסיסמה לא נכונה, נסי שוב";inp.value="";const body=el.querySelector("#lkBody");body.classList.remove("shake");void body.offsetWidth;body.classList.add("shake")};
+  el.querySelector("#lkGo").onclick=tryIt;el.querySelector("#lkF").onsubmit=e=>{e.preventDefault();tryIt()};
+  el.querySelector("#lkForgot").onclick=()=>{msg.textContent="אי אפשר לשחזר סיסמה. אפשר למחוק את כל הנתונים במכשיר הזה ולהתחיל מחדש.";const b=el.querySelector("#lkForgot");b.textContent="מחיקת כל הנתונים והתחלה מחדש";
+    b.onclick=()=>{b.textContent="בטוחה? לחצי שוב כדי למחוק הכול";b.onclick=()=>{try{localStorage.removeItem(LS);localStorage.removeItem(LK);localStorage.removeItem(ACK)}catch(e){}location.reload()}}};
+  setTimeout(()=>inp.focus(),50);
+}
+if(ACCT&&!skipLock)showAcLogin();else if(LOCK&&!skipLock)showLock();
 /* auto-update: when the app comes back to the screen, load a newer version if one is out */
 const MY_VER=(document.querySelector('meta[name="pocket-version"]')||{}).content||"";
 if(location.search)try{history.replaceState(null,"",location.pathname+location.hash)}catch(e){}
