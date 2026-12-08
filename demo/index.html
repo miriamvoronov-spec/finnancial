@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket – דמו</title>
-<meta name="pocket-version" content="20261208211058">
+<meta name="pocket-version" content="20261208213956">
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#3a4bff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1138,6 +1138,7 @@ function accountDlg(){
   <p class="note">גיבוי יומי לדרייב ב־00:00 של ${esc(A.drive||A.email)}. ${A.driveOn?`גיבוי אחרון: ${A.lastBk?esc(A.lastBk):"עוד לא בוצע"}`:"כדי שהגיבוי יפעל צריך לחבר את הדרייב קודם."}</p>
   <div id="acConfirm" hidden><p class="note" style="color:var(--out)">ימחקו כל התנועות, ההוצאות וההכנסות, כל היתרות, הקבועים, התקציבים, היעדים, החובות והסטטוסים והגרפים שנובעים מהם. נשארים: אמצעי התשלום, הקטגוריות והתת־קטגוריות, ההגדרות, החשבון והנעילה. אי אפשר לבטל את זה.</p><div class="drow"><button type="button" class="danger" id="acYes">כן, לאפס את הנתונים</button><button type="button" id="acNo">ביטול</button></div></div>`,el=>{
     pick(el,"#gConnect").onclick=()=>{const v=pick(el,"#gEmail").value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return toast("הכניסי מייל של חשבון גוגל");
+      /* demo: simulated connection */
       ACCT.drive=v;ACCT.driveOn=true;saveAcct();toast("חשבון הגיבוי נשמר");accountDlg()};
     pick(el,"#gBackup").onclick=()=>{ACCT.lastBk=today();saveAcct();toast(`הגיבוי נשמר בדרייב של ${ACCT.drive}`);accountDlg()};
     pick(el,"#acReset").onclick=()=>{pick(el,"#acConfirm").hidden=false};
@@ -1318,6 +1319,7 @@ $("setupGo").onclick=e=>$("setupForm").onsubmit(e);
 ["setupForm","txForm"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.tagName==="INPUT"&&e.target.type!=="checkbox"){e.preventDefault();const f=e.target.closest(".madd-form");if(f){const b=f.querySelector(".pri");b&&b.click();return}$(id).onsubmit(e)}}));
 /* ---------- account: email + password (this device only) ---------- */
 const ACK="pocket-demo-acct";
+const DRIVE_CLIENT_ID="";
 let ACCT=null;try{ACCT=JSON.parse(localStorage.getItem(ACK)||"null")}catch(e){}
 const saveAcct=()=>{try{if(ACCT)localStorage.setItem(ACK,JSON.stringify(ACCT));else localStorage.removeItem(ACK)}catch(e){}};
 async function pwHash(pw,salt){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]);
