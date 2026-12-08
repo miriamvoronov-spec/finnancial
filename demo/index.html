@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket – דמו</title>
-<meta name="pocket-version" content="20261205213139">
+<meta name="pocket-version" content="20261208205646">
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#3a4bff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -292,6 +292,9 @@ h1,h2,.bal,.tile,.appname,.greet,.spend b,.mini strong,.tot strong{font-family:F
     <h2>בואי נתחיל</h2>
     <p>כמה כסף יש לך עכשיו? מכאן כל הכנסה תוסיף וכל הוצאה תוריד.</p>
     <form id="setupForm"><label for="userName">איך קוראים לך?</label><input id="userName" placeholder="השם שלך">
+    <label for="acEmail">מייל</label><input id="acEmail" type="email" autocomplete="email" placeholder="name@gmail.com" required>
+    <label for="acPass">סיסמה (לפחות 6 תווים)</label><input id="acPass" type="password" autocomplete="new-password" required>
+    <label for="acPass2">אימות סיסמה</label><input id="acPass2" type="password" autocomplete="new-password" required>
     <label for="openAmt">יתרה בעו״ש (₪)</label>
     <input id="openAmt" class="amt" inputmode="decimal" placeholder="0" required>
     <label for="openCash">מזומן בארנק (לא חובה)</label>
@@ -939,6 +942,7 @@ function settings(){
   <button type="button" data-go="cycle">יום תחילת החודש<small>מה־${cyc()} עד ה־${cyc()===1?"סוף החודש":(cyc()-1)+" בחודש הבא"}</small></button>
   <button type="button" data-go="mail">מייל ותזכורות<small>${S.email?esc(S.email):"שליחה לעצמי ותזכורות ביומן"}</small></button>
   <button type="button" data-go="backup">גיבוי ושחזור<small>שמירת קובץ גיבוי או טעינה ממנו</small></button>
+  <button type="button" data-go="account">חשבון וגיבוי לדרייב<small>${ACCT?esc(ACCT.email):"לא מוגדר"}</small></button>
   <button type="button" data-go="name">השם שלי<small>${esc(S.userName||"—")}</small></button>
   </div><p class="note">${esc(storeNote)}</p>`,el=>{
     el.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>GO[b.dataset.go]());
@@ -1117,7 +1121,24 @@ function themeDlg(){
     el.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{S.theme=b.dataset.th;saveS();render();themeDlg()});
   },settings);
 }
-const GO={wallets:walletsDlg,cycle:cycleDlg,mail:mailDlg,lock:lockDlg,backup:backupDlg,goals,debts,theme:themeDlg,methods,cats:manageCats,budgets,fixed:listFixed,bal:setBal,name:rename,settings,tx:()=>show("tx"),trends:()=>show("trends")};
+function accountDlg(){
+  const A=ACCT||{email:"",drive:"",driveOn:false};
+  dialog("חשבון וגיבוי",`<p class="note">המייל והסיסמה נשמרים במכשיר הזה בלבד. הנתונים לא מסתנכרנים בין מכשירים.</p>
+  <label>מייל</label><input value="${esc(A.email)}" disabled>
+  <label for="gEmail">חשבון גוגל לגיבוי בדרייב</label><input id="gEmail" type="email" value="${esc(A.drive||A.email)}" placeholder="name@gmail.com">
+  <p class="note" id="gStatus">${A.driveOn?`מחובר. הגיבוי נשמר בדרייב של ${esc(A.drive)}`:"עוד לא מחובר לדרייב"}</p>
+  <div class="drow"><button type="button" class="pri" id="gConnect" style="margin:0">${A.driveOn?"שמירת חשבון הגיבוי":"חיבור לגוגל דרייב"}</button><button type="button" id="gBackup" ${A.driveOn?"":"disabled"}>גיבוי עכשיו לדרייב</button></div>
+  <div class="drow" style="margin-top:18px"><button type="button" class="danger" id="acReset">איפוס חשבון והתחלה מחדש</button></div>
+  <div id="acConfirm" hidden><p class="note" style="color:var(--out)">כל הנתונים במכשיר יימחקו: התנועות, היתרות, ההגדרות והנעילה. אחרי זה תחזרי למסך ההתחלה. אי אפשר לבטל את זה.</p><div class="drow"><button type="button" class="danger" id="acYes">כן, למחוק הכול ולהתחיל מחדש</button><button type="button" id="acNo">ביטול</button></div></div>`,el=>{
+    pick(el,"#gConnect").onclick=()=>{const v=pick(el,"#gEmail").value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return toast("הכניסי מייל של חשבון גוגל");
+      ACCT.drive=v;ACCT.driveOn=true;saveAcct();toast("חשבון הגיבוי נשמר");accountDlg()};
+    pick(el,"#gBackup").onclick=()=>toast(`הגיבוי נשמר בדרייב של ${ACCT.drive}`);
+    pick(el,"#acReset").onclick=()=>{pick(el,"#acConfirm").hidden=false};
+    pick(el,"#acNo").onclick=()=>{pick(el,"#acConfirm").hidden=true};
+    pick(el,"#acYes").onclick=()=>{try{localStorage.removeItem(LS);localStorage.removeItem(LK);localStorage.removeItem(ACK)}catch(e){}location.reload()};
+  },settings);
+}
+const GO={account:accountDlg,wallets:walletsDlg,cycle:cycleDlg,mail:mailDlg,lock:lockDlg,backup:backupDlg,goals,debts,theme:themeDlg,methods,cats:manageCats,budgets,fixed:listFixed,bal:setBal,name:rename,settings,tx:()=>show("tx"),trends:()=>show("trends")};
 let storeNote="";
 
 /* ---------- events ---------- */
@@ -1288,7 +1309,19 @@ $("nextM").onclick=()=>{viewM=addM(viewM,1);renderMonth()};
 $("navAdd").onclick=()=>openAdd("out");$("navSet").onclick=settings;
 $("setupGo").onclick=e=>$("setupForm").onsubmit(e);
 ["setupForm","txForm"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.tagName==="INPUT"&&e.target.type!=="checkbox"){e.preventDefault();const f=e.target.closest(".madd-form");if(f){const b=f.querySelector(".pri");b&&b.click();return}$(id).onsubmit(e)}}));
-$("setupForm").onsubmit=e=>{e.preventDefault();const a=parseAmt($("openAmt").value);if(!isFinite(a))return toast("הכניסי מספר");
+/* ---------- account: email + password (this device only) ---------- */
+const ACK="pocket-demo-acct";
+let ACCT=null;try{ACCT=JSON.parse(localStorage.getItem(ACK)||"null")}catch(e){}
+const saveAcct=()=>{try{if(ACCT)localStorage.setItem(ACK,JSON.stringify(ACCT));else localStorage.removeItem(ACK)}catch(e){}};
+async function pwHash(pw,salt){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]);
+  const b=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:150000,hash:"SHA-256"},k,256);return btoa(String.fromCharCode(...new Uint8Array(b)))}
+$("setupForm").onsubmit=async e=>{e.preventDefault();const a=parseAmt($("openAmt").value);if(!isFinite(a))return toast("הכניסי מספר");
+  const em=$("acEmail").value.trim(),pw=$("acPass").value;
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))return toast("הכניסי מייל תקין");
+  if(pw.length<6)return toast("הסיסמה צריכה לפחות 6 תווים");
+  if(pw!==$("acPass2").value)return toast("הסיסמאות לא זהות");
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  ACCT={email:em,salt:btoa(String.fromCharCode(...salt)),hash:await pwHash(pw,salt),drive:em,driveOn:false};saveAcct();
   const c=parseAmt($("openCash").value||"0");
   S={appName:"Pocket",userName:$("userName").value.trim(),opening:a,cashOpening:isFinite(c)?c:0,openingDate:today(),catsIn:DEF_IN.slice(),catsOut:DEF_OUT.slice(),subs:clone(DEF_SUBS),budgets:{},subBudgets:{},fixed:[],methods:clone(DEF_METHODS)};saveS();show("home")};
 $("fDate").value=today();
