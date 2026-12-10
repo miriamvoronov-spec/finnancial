@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket – דמו</title>
-<meta name="pocket-version" content="20261208213956">
+<meta name="pocket-version" content="20261210212624">
 <link rel="icon" href="../icon-192.png">
 <meta name="theme-color" content="#3a4bff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -474,7 +474,7 @@ function walletsAt(day,defer){
   for(const x of ev){
     if(x.type==="atm"){if(x.date<=day){w.bank-=x.amount;w.cash+=x.amount}continue}
     const k=walletOf(x);
-    if(defer&&k==="bank"&&x.type==="out"){if(addDays(periodRange(periodOf(x.date))[1],1)<=day)w.bank-=x.amount;continue}
+    if(defer&&k==="bank"&&x.type==="out"&&methodOf(x).kind!=="check"){if(addDays(periodRange(periodOf(x.date))[1],1)<=day)w.bank-=x.amount;continue}
     if(x.date<=day)w[k]=(w[k]||0)+sign(x);
   }
   return w;
@@ -499,6 +499,16 @@ function balances(){
     const k=walletOf(t);w[k]=(w[k]||0)+sign(t);
   }
   return w;
+}
+/* cash taken out at the ATM counts as already spent in "left to spend";
+   cash expenses paid from that money are not counted a second time */
+function atmCashLeft(){
+  let left=0;const d=today();
+  allUntil(d).slice().sort((a,b)=>a.date.localeCompare(b.date)||(a.type==="atm"?-1:0)-(b.type==="atm"?-1:0)).forEach(t=>{
+    if(t.type==="atm")left+=t.amount;
+    else if(t.type==="out"&&walletOf(t)==="cash")left=Math.max(0,left-t.amount);
+  });
+  return Math.min(left,Math.max(0,balances().cash));
 }
 function calItems(mk){return (month(mk).tx||[]).map((t,i)=>({...t,seq:t.ord??100000+i})).concat(fixedOcc(mk,mk).map(x=>({...x,seq:0})))}
 const byNewest=(a,b)=>b.date.localeCompare(a.date)||(b.seq||0)-(a.seq||0);
@@ -560,7 +570,7 @@ function renderHome(){
   $("wallets").innerHTML="";$("wallets").hidden=true;
   $("balSub").textContent="";
   const savedT=S.goals.reduce((a,g)=>a+(g.saved||0),0);
-  const free=sumW(w)-savedT;
+  const free=sumW(w)-atmCashLeft()-savedT;
   $("free").textContent=money(free);$("free").style.color=free<0?"var(--out)":"";
   const[pS,pE]=periodRange(cur),daysLeft=Math.round((new Date(pE+"T12:00")-new Date(t+"T12:00"))/864e5)+1;
   $("spendLbl").textContent=`כמה נשאר לבזבז עד ${pName(cur).split(" – ")[1]||"סוף החודש"}`;
