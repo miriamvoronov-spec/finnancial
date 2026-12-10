@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261210212950">
+<meta name="pocket-version" content="20261210215156">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -453,7 +453,7 @@ function fixedOcc(fromMk,toMk){
       if(mk<mkOf(f.from)||(f.until&&date>f.until))continue;
       const ov=(M[mk]&&M[mk].ov&&M[mk].ov[f.id])||{};
       if(ov.skip)continue;
-      out.push({id:"f:"+f.id+":"+mk,fixedId:f.id,mk,type:f.type,method:f.method||(f.acct==="cash"?"cash":"bank"),amount:ov.amount??f.amount,cat:f.cat,sub:f.sub||"",date,note:f.name||"",what:f.what||"",fixed:true});
+      out.push({id:"f:"+f.id+":"+mk,fixedId:f.id,mk,type:f.type,method:f.method||(f.acct==="cash"?"cash":"bank"),amount:ov.amount??f.amount,cat:f.cat,sub:f.sub||"",date,note:f.name||"",what:f.what||"",fixed:true,ord:ov.ord});
     }
   }
   return out;
@@ -510,7 +510,7 @@ function atmCashLeft(){
   });
   return Math.min(left,Math.max(0,balances().cash));
 }
-function calItems(mk){return (month(mk).tx||[]).map((t,i)=>({...t,seq:t.ord??100000+i})).concat(fixedOcc(mk,mk).map(x=>({...x,seq:0})))}
+function calItems(mk){return (month(mk).tx||[]).map((t,i)=>({...t,seq:t.ord??100000+i})).concat(fixedOcc(mk,mk).map(x=>({...x,seq:x.ord??0})))}
 const byNewest=(a,b)=>b.date.localeCompare(a.date)||(b.seq||0)-(a.seq||0);
 const cyc=()=>Math.min(28,Math.max(1,(S&&S.cycleDay)||15));
 function periodOf(date){const[y,m,d]=date.split("-").map(Number),k=`${y}-${pad(m)}`;return d>=cyc()?k:addM(k,-1)}
@@ -612,7 +612,7 @@ function runningBalances(){
   const ev=[];let last=mkOf(today());
   for(const k in M){M[k].tx.forEach((x,i)=>ev.push({...x,seq:x.ord??100000+i}));for(const x of M[k].tx)if(mkOf(x.date)>last)last=mkOf(x.date)}
   const first=S.fixed.reduce((a,f)=>f.from&&mkOf(f.from)<a?mkOf(f.from):a,mkOf(S.openingDate));
-  fixedOcc(first<last?first:last,addM(last,1)).forEach(x=>ev.push({...x,seq:0}));
+  fixedOcc(first<last?first:last,addM(last,1)).forEach(x=>ev.push({...x,seq:x.ord??0}));
   ev.sort((a,b)=>a.date.localeCompare(b.date)||(a.seq||0)-(b.seq||0));
   const out={};
   for(const x of ev){
@@ -909,8 +909,8 @@ function editOcc(mk,fid){
   <label>הסכום ב${esc(mName(mk))} (אם השתנה החודש)</label><input id="oA" class="amt" inputmode="decimal" value="${ov.amount??f.amount}">
   <div class="drow"><button type="button" class="pri" id="oS" style="margin:0">שמירה לחודש הזה</button></div>
   <div class="drow"><button type="button" id="oK">לא ירד החודש</button><button type="button" id="oE">עריכת הקבוע</button></div>`,el=>{
-    pick(el,"#oS").onclick=()=>{const a=parseAmt(pick(el,"#oA").value);if(!(a>=0))return;month(mk).ov[fid]={amount:a};saveM(mk);close();render();toast("עודכן לחודש הזה")};
-    pick(el,"#oK").onclick=()=>{const prev=month(mk).ov[fid];month(mk).ov[fid]={skip:true};saveM(mk);close();render();toast("סומן שלא ירד החודש",()=>{if(prev)month(mk).ov[fid]=prev;else delete month(mk).ov[fid];saveM(mk);render()})};
+    pick(el,"#oS").onclick=()=>{const a=parseAmt(pick(el,"#oA").value);if(!(a>=0))return;month(mk).ov[fid]={ord:(month(mk).ov[fid]||{}).ord,amount:a};saveM(mk);close();render();toast("עודכן לחודש הזה")};
+    pick(el,"#oK").onclick=()=>{const prev=month(mk).ov[fid];month(mk).ov[fid]={ord:(prev||{}).ord,skip:true};saveM(mk);close();render();toast("סומן שלא ירד החודש",()=>{if(prev)month(mk).ov[fid]=prev;else delete month(mk).ov[fid];saveM(mk);render()})};
     pick(el,"#oE").onclick=()=>editFixed(fid);
   });
 }
@@ -1285,7 +1285,7 @@ let dragJust=false,dragOn=null,lastPY=0;
 document.addEventListener("touchmove",e=>{if(dragOn)e.preventDefault()},{passive:false});
 $("list").addEventListener("contextmenu",e=>{if(e.target.closest(".tx"))e.preventDefault()});
 $("list").addEventListener("pointerdown",e=>{const b=e.target.closest(".tx");if(!b||e.button>0)return;
-  const sx=e.clientX,sy=e.clientY;lastPY=sy;let tm=setTimeout(()=>{tm=null;if(b.dataset.id.startsWith("f:")){toast("הוראת קבע לא נגררת – אפשר לשנות לה תאריך בעריכה");off();return}startDrag(b,lastPY)},450);
+  const sx=e.clientX,sy=e.clientY;lastPY=sy;let tm=setTimeout(()=>{tm=null;startDrag(b,lastPY)},450);
   const mv=ev=>{lastPY=ev.clientY;if(tm&&Math.hypot(ev.clientX-sx,ev.clientY-sy)>8){clearTimeout(tm);tm=null;off()}};
   const up=()=>{if(tm)clearTimeout(tm);off()};
   function off(){removeEventListener("pointermove",mv);removeEventListener("pointerup",up);removeEventListener("pointercancel",up)}
@@ -1313,14 +1313,18 @@ function startDrag(b,startY){
     setTimeout(()=>{if(!h)return render();applyDrag(b,h)},190)};
   addEventListener("pointermove",mv,{passive:false});addEventListener("pointerup",end);addEventListener("pointercancel",end)}
 function applyDrag(b,h){
-  const id=b.dataset.id,omk=b.dataset.mk,date=h.dataset.date,nm=mkOf(date);const src=month(omk).tx,i=src.findIndex(x=>x.id===id);if(i<0)return render();
-  const snap={[omk]:JSON.stringify(month(omk).tx),[nm]:JSON.stringify(month(nm).tx)};
-  const t=src[i],od=t.date,changed=od!==date;
-  if(changed){src.splice(i,1);t.date=date;month(nm).tx.push(t)}
-  const sec=[];let el=h.nextElementSibling;while(el&&!el.classList.contains("day")){if(el.classList.contains("tx")&&!el.dataset.id.startsWith("f:"))sec.push(el.dataset.id);el=el.nextElementSibling}
-  const L=month(nm).tx;sec.forEach((sid,k)=>{const o=L.find(x=>x.id===sid);if(o)o.ord=1000+(sec.length-k)});
+  const id=b.dataset.id,omk=b.dataset.mk,date=h.dataset.date,nm=mkOf(date),isF=id.startsWith("f:");
+  const snap={[omk]:JSON.stringify(month(omk)),[nm]:JSON.stringify(month(nm))};
+  let changed=false;
+  if(isF){const od=(fixedOcc(omk,omk).find(x=>x.id===id)||{}).date;if(od!==date){render();return toast("תנועה קבועה אפשר להזיז רק בתוך אותו יום. תאריך משנים בעריכה")}}
+  else{const src=month(omk).tx,i=src.findIndex(x=>x.id===id);if(i<0)return render();const t=src[i];changed=t.date!==date;if(changed){src.splice(i,1);t.date=date;month(nm).tx.push(t)}}
+  const sec=[];let el=h.nextElementSibling;while(el&&!el.classList.contains("day")){if(el.classList.contains("tx"))sec.push(el.dataset.id);el=el.nextElementSibling}
+  const L=month(nm).tx;
+  sec.forEach((sid,k)=>{const o=1000+(sec.length-k);
+    if(sid.startsWith("f:")){const fid=sid.split(":")[1],mo=month(nm);mo.ov=mo.ov||{};mo.ov[fid]={...(mo.ov[fid]||{}),ord:o}}
+    else{const x=L.find(y=>y.id===sid);if(x)x.ord=o}});
   saveM(nm);if(omk!==nm)saveM(omk);render();
-  toast(changed?`התנועה הועברה ל־${dName(date)}`:"הסדר עודכן",()=>{for(const k in snap){month(k).tx=JSON.parse(snap[k]);saveM(k)}render()})}
+  toast(changed?`התנועה הועברה ל־${dName(date)}`:"הסדר עודכן",()=>{for(const k in snap){M[k]=JSON.parse(snap[k]);saveM(k)}render()})}
 $("list").onclick=e=>{if(dragJust){dragJust=false;return}const b=e.target.closest(".tx");if(!b)return;const id=b.dataset.id;if(id.startsWith("f:"))editOcc(b.dataset.mk,id.split(":")[1]);else editTx(b.dataset.mk,id)};
 $("prevM").onclick=()=>{viewM=addM(viewM,-1);renderMonth()};
 $("nextM").onclick=()=>{viewM=addM(viewM,1);renderMonth()};
