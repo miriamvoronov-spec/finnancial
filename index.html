@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket</title>
-<meta name="pocket-version" content="20261211144106">
+<meta name="pocket-version" content="20261214211054">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a4bff">
@@ -483,7 +483,7 @@ function walletsAt(day,defer){
   for(const x of ev){
     if(x.type==="atm"){if(x.date<=day){w.bank-=x.amount;w.cash+=x.amount}continue}
     const k=walletOf(x);
-    if(defer&&k==="bank"&&x.type==="out"&&isCredit(x)){if(addDays(periodRange(periodOf(x.date))[1],1)<=day)w.bank-=x.amount;continue}
+    if(defer&&k==="bank"&&isCredit(x)){if(addDays(periodRange(periodOf(x.date))[1],1)<=day)w.bank+=sign(x);continue}
     if(x.date<=day)w[k]=(w[k]||0)+sign(x);
   }
   return w;
@@ -585,7 +585,7 @@ function renderHome(){
   $("meter").innerHTML=pc?`<i style="width:${pc}%;background:linear-gradient(to left,${dot},${shade})"></i>`:"";
   $("legend").innerHTML=`<span><i class="dot" style="background:${dot}"></i><span style="font-weight:700;color:var(--ink)">${st}</span>${pc?` · נשאר ${pc}% מהכסף של התקופה`:""}</span>`+(savedT?`<span>בצד לחיסכון: <span class="num">${money(savedT)}</span></span>`:"");
   const lim=S.creditLimit>0?S.creditLimit:5000;
-  const cUsed=items.filter(x=>x.type==="out"&&x.date<=t&&isCredit(x)).reduce((a,x)=>a+x.amount,0),cLeft=lim-cUsed;
+  const cUsed=items.filter(x=>x.type!=="atm"&&x.date<=t&&isCredit(x)).reduce((a,x)=>a-sign(x),0),cLeft=lim-cUsed;
   const cp=cLeft<=0?0:Math.max(1,Math.round(cLeft/lim*100)),cb=meterBand(cp),cdot=rgb(MC[cb]),cshade=rgb(meterShade(cp));
   $("cFree").textContent=money(cLeft);$("cFree").style.color=cLeft<0?"var(--out)":"";
   $("cBar").style.background=cp===0?"color-mix(in srgb,#dc2626 28%,transparent)":"";
@@ -623,12 +623,12 @@ function runningBalances(){
   const first=S.fixed.reduce((a,f)=>f.from&&mkOf(f.from)<a?mkOf(f.from):a,mkOf(S.openingDate));
   fixedOcc(first<last?first:last,addM(last,1)).forEach(x=>ev.push({...x,seq:x.ord??0}));
   /* credit card charges leave the checking account on the cycle day, like in the bank; their own row shows what is left of the credit limit */
-  ev.filter(x=>x.type==="out"&&isCredit(x)).forEach(x=>ev.push({type:"cdebit",amount:x.amount,date:addDays(periodRange(periodOf(x.date))[1],1),seq:-1}));
+  ev.filter(x=>x.type!=="atm"&&x.type!=="cdebit"&&isCredit(x)).forEach(x=>ev.push({type:"cdebit",amount:-sign(x),date:addDays(periodRange(periodOf(x.date))[1],1),seq:-1}));
   ev.sort((a,b)=>a.date.localeCompare(b.date)||(a.seq||0)-(b.seq||0));
   const out={},cu={},lim=S.creditLimit>0?S.creditLimit:5000;
   for(const x of ev){
     if(x.type==="cdebit"){w.bank-=x.amount;continue}
-    if(x.type==="out"&&isCredit(x)){const pk=periodOf(x.date);cu[pk]=(cu[pk]||0)+x.amount;out[x.id]={k:"credit",v:lim-cu[pk]};continue}
+    if(x.type!=="atm"&&isCredit(x)){const pk=periodOf(x.date);cu[pk]=(cu[pk]||0)-sign(x);out[x.id]={k:"credit",v:lim-cu[pk]};continue}
     if(x.type==="atm"){w.bank-=x.amount;w.cash+=x.amount;out[x.id]={k:"bank",v:w.bank};continue}
     const k=walletOf(x);w[k]=(w[k]||0)+sign(x);out[x.id]={k,v:w[k]};
   }
@@ -766,10 +766,10 @@ function catPanel(c){
   return btn+`<div class="mpanel" role="listbox">${c.map(row).join("")}${add}</div>`;
 }
 const MORDER=["credit","cash","check","standing","bank","app","gift"];
-const MORDER_IN=["bank","cash","check","app","gift"];
+const MORDER_IN=["bank","credit","cash","check","app","gift"];
 const KADD=[["credit","כרטיס אשראי"],["check","פנקס צ׳קים"],["standing","הוראת קבע"],["app","אפליקציית תשלום"],["gift","גיפט קארד"]];
 function methChips(){
-  const list=liveMethods().filter(m=>!(type==="in"&&(m.kind==="credit"||m.kind==="standing")));
+  const list=liveMethods().filter(m=>!(type==="in"&&m.kind==="standing"));
   const gifts=list.filter(m=>m.kind==="gift");
   if(!list.some(m=>m.id===selMeth))selMeth="bank";
   const sel=meth(selMeth);giftMode=!!sel&&sel.kind==="gift";
@@ -788,7 +788,7 @@ function methChips(){
   const row=m=>methAsk===m.id?`<div class="mrow2 ask"><span>למחוק את ${esc(m.name)}?</span><button type="button" class="danger" data-delyes="${esc(m.id)}">מחיקה</button><button type="button" data-delno="1">ביטול</button></div>`
     :`<div class="mrow2"><button type="button" class="mopt" data-meth="${esc(m.id)}" aria-pressed="${m.id===selMeth}"><span>${esc(m.name)}</span>${hasBal(m)?`<small class="num">${money(bal(m))}</small>`:""}</button>${m.kind==="bank"||m.kind==="cash"?`<span class="mdel"></span>`:`<button type="button" class="mdel" data-del="${esc(m.id)}" aria-label="מחיקת ${esc(m.name)}">✕</button>`}</div>`;
   const groups=(type==="in"?MORDER_IN:MORDER).map(k=>list.filter(m=>m.kind===k).map(row).join("")).join("");
-  const kinds=KADD.filter(([k])=>!(type==="in"&&(k==="credit"||k==="standing")));
+  const kinds=KADD.filter(([k])=>!(type==="in"&&k==="standing"));
   const add=methAdd?`<div class="madd-form"><select id="maKind" aria-label="סוג">${kinds.map(([k,n])=>`<option value="${k}">${n}</option>`).join("")}</select>
     <input id="maName" placeholder="שם, למשל: ויזה כאל, BuyMe"><input id="maBal" inputmode="decimal" placeholder="כמה יש בו עכשיו (₪)" hidden>
     <div class="drow" style="margin-top:8px"><button type="button" class="pri" id="maSave" style="margin:0">הוספה</button><button type="button" id="maCancel">ביטול</button></div></div>`
@@ -1173,7 +1173,7 @@ const GO={account:accountDlg,wallets:walletsDlg,cycle:cycleDlg,mail:mailDlg,lock
 let storeNote="";
 
 /* ---------- events ---------- */
-document.querySelectorAll("#txForm .seg button").forEach(b=>b.onclick=()=>{type=b.dataset.type;edKey=null;subOpen=false;catOpen=false;catAddM=false;catAsk=null;renderForm()});
+document.querySelectorAll("#txForm .seg button").forEach(b=>b.onclick=()=>{const was=type;type=b.dataset.type;if(was!==type){selMeth="bank";selVia=null}edKey=null;subOpen=false;catOpen=false;catAddM=false;catAsk=null;renderForm()});
 document.querySelectorAll(".tile[data-add]").forEach(b=>b.onclick=()=>openAdd(b.dataset.add));
 document.querySelectorAll(".tile[data-go]").forEach(b=>b.onclick=()=>{inSet=false;GO[b.dataset.go]()});
 document.querySelectorAll(".nav [data-view]").forEach(b=>b.onclick=()=>{if(b.dataset.view==="tx")viewM=periodOf(today());show(b.dataset.view)});
